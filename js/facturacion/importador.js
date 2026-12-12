@@ -209,7 +209,8 @@ function agruparPorFactura(rows) {
       cantidad: cantidad,
       precio: precio,
       subtotal: subtotal,
-      iva: iva
+      iva: iva,
+      forma_pago: String(row.forma_pago || '').trim() || null
     });
 
     const formaPago = String(row.forma_pago || '').trim();

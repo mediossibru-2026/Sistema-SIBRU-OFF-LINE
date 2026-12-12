@@ -95,40 +95,47 @@
         </div>
       </div>
 
-      <div class="table-container">
-        <div class="table-header">
-          <h3>Tickets Importados</h3>
-          <span class="count" id="table-count">Mostrando 0 de 0</span>
-        </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Folio Fuera de Linea</th>
-              <th>Folio SAT</th>
-              <th>Cliente</th>
-              <th>Fecha Factura</th>
-              <th>Forma Pago</th>
-              <th>Total</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody id="table-body">
-            <tr>
-              <td colspan="8" style="text-align:center;padding:40px;color:#888">
-                No hay tickets importados. Haz clic en "Importar desde Excel" para comenzar.
-              </td>
-            </tr>
-          </tbody>
-          <tfoot id="table-footer">
-            <tr class="totals-row">
-              <td colspan="5"><strong>TOTALES</strong></td>
-              <td><strong id="total-monto">$0.00</strong></td>
-              <td colspan="2"><strong id="total-count">0 tickets</strong></td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+<div class="table-container">
+  <div class="table-header">
+    <h3>Tickets Importados</h3>
+    <div class="header-actions">
+      <span class="selected-count" id="selected-count">0 seleccionados</span>
+      <span class="count" id="table-count">Mostrando 0 de 0</span>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th class="checkbox-col">
+          <input type="checkbox" id="select-all" title="Seleccionar todos">
+        </th>
+        <th>Folio Fuera de Linea</th>
+        <th>Folio SAT</th>
+        <th>Cliente</th>
+        <th>Fecha Factura</th>
+        <th>Forma Pago</th>
+        <th>Total</th>
+        <th>Estado</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody id="table-body">
+      <tr>
+        <td colspan="9" style="text-align:center;padding:40px;color:#888">
+          No hay tickets importados. Haz clic en "Importar desde Excel" para comenzar.
+        </td>
+      </tr>
+    </tbody>
+    <tfoot id="table-footer">
+      <tr class="totals-row">
+        <td></td>
+        <td colspan="5"><strong>TOTALES</strong></td>
+        <td><strong id="total-monto">$0.00</strong></td>
+        <td colspan="2"><strong id="total-count">0 tickets</strong></td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
 
       <div class="footer-info">
         <div class="serie-config">

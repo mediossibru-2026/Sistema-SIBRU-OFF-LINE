@@ -97,6 +97,38 @@ document.getElementById('btn-imprimir-desde-modal').addEventListener('click', ()
   document.getElementById('btn-actualizar').addEventListener('click', () => procesarDuplicados('actualizar'));
   document.getElementById('btn-ignorar').addEventListener('click', () => procesarDuplicados('ignorar'));
   document.getElementById('btn-rechazar').addEventListener('click', () => procesarDuplicados('rechazar'));
+    // Modal validación previa
+  document.getElementById('btn-cerrar-validacion').addEventListener('click', () => {
+    document.getElementById('modal-validacion').classList.add('hidden');
+  });
+  document.getElementById('btn-cancelar-validacion').addEventListener('click', () => {
+    document.getElementById('modal-validacion').classList.add('hidden');
+  });
+  document.getElementById('btn-continuar-validacion').addEventListener('click', () => {
+    document.getElementById('modal-validacion').classList.add('hidden');
+    mostrarConfirmacion();
+  });
+
+  // Modal confirmación
+  document.getElementById('btn-cerrar-confirmacion').addEventListener('click', () => {
+    document.getElementById('modal-confirmacion').classList.add('hidden');
+  });
+  document.getElementById('btn-cancelar-confirmacion').addEventListener('click', () => {
+    document.getElementById('modal-confirmacion').classList.add('hidden');
+  });
+  document.getElementById('btn-ejecutar-asignacion').addEventListener('click', () => {
+    if (confirm('Esta acción no se puede deshacer. ¿Confirmar asignación de folios?')) {
+      ejecutarAsignacion();
+    }
+  });
+
+  // Modal resultado
+  document.getElementById('btn-cerrar-resultado').addEventListener('click', () => {
+    document.getElementById('modal-resultado').classList.add('hidden');
+  });
+  document.getElementById('btn-cerrar-resultado-footer').addEventListener('click', () => {
+    document.getElementById('modal-resultado').classList.add('hidden');
+  });
 
   // Checkbox "seleccionar todos"
   document.getElementById('select-all').addEventListener('change', (e) => {
@@ -346,42 +378,299 @@ function limpiarFiltros() {
   renderizarTabla(facturas);
 }
 
+// Variables temporales para el flujo de asignación
+let ticketsPendientesAsignacion = [];
+let validacionesResultado = [];
+
 function asignarFolios() {
-  // Obtener solo los tickets seleccionados que estén pendientes
+  // 1. Obtener tickets seleccionados que estén pendientes
   const pendientesSeleccionados = facturas.filter(f => {
     const ticketId = `${f.numero_factura}_${f.ticket_microsip}`;
     return ticketsSeleccionados.has(ticketId) && !f.folio_fuera_de_linea;
   });
 
-  if (pendientesSeleccionados.length === 0) {
-    if (ticketsSeleccionados.size === 0) {
-      alert('Selecciona al menos un ticket pendiente de folio');
-    } else {
-      alert('Los tickets seleccionados ya tienen folio asignado');
-    }
+  // 2. Validaciones básicas
+  if (ticketsSeleccionados.size === 0) {
+    alert('Selecciona al menos un ticket pendiente de folio');
     return;
   }
 
-  if (!confirm(`Se asignaran folios a ${pendientesSeleccionados.length} ticket(s) seleccionado(s) en orden cronologico. Continuar?`)) return;
+  if (pendientesSeleccionados.length === 0) {
+    alert('Los tickets seleccionados ya tienen folio asignado');
+    return;
+  }
+
+  // 3. Ejecutar validación previa
+  ejecutarValidacionPrevia(pendientesSeleccionados);
+}
+
+function ejecutarValidacionPrevia(tickets) {
+  validacionesResultado = [];
+
+  // Validación 1: Cliente
+  const sinCliente = tickets.filter(t => !t.cliente || t.cliente.trim() === '');
+  if (sinCliente.length > 0) {
+    validacionesResultado.push({
+      tipo: 'error',
+      icono: 'X',
+      mensaje: `${sinCliente.length} ticket(s) sin cliente asignado`
+    });
+  } else {
+    validacionesResultado.push({
+      tipo: 'ok',
+      icono: 'OK',
+      mensaje: 'Todos los tickets tienen cliente asignado'
+    });
+  }
+
+  // Validación 2: Forma de pago
+  const sinFormaPago = tickets.filter(t => !t.forma_pago || t.forma_pago.trim() === '');
+  if (sinFormaPago.length > 0) {
+    validacionesResultado.push({
+      tipo: 'error',
+      icono: 'X',
+      mensaje: `${sinFormaPago.length} ticket(s) sin forma de pago`
+    });
+  } else {
+    validacionesResultado.push({
+      tipo: 'ok',
+      icono: 'OK',
+      mensaje: 'Todos los tickets tienen forma de pago'
+    });
+  }
+
+  // Validación 3: Monto > 0
+  const montoCero = tickets.filter(t => !t.total || t.total <= 0);
+  if (montoCero.length > 0) {
+    validacionesResultado.push({
+      tipo: 'warn',
+      icono: '!',
+      mensaje: `${montoCero.length} ticket(s) con monto en $0.00`
+    });
+  } else {
+    validacionesResultado.push({
+      tipo: 'ok',
+      icono: 'OK',
+      mensaje: 'Todos los tickets tienen monto mayor a cero'
+    });
+  }
+
+  // Validación 4: Fecha válida
+  const sinFecha = tickets.filter(t => !t.fecha_factura || isNaN(new Date(t.fecha_factura).getTime()));
+  if (sinFecha.length > 0) {
+    validacionesResultado.push({
+      tipo: 'warn',
+      icono: '!',
+      mensaje: `${sinFecha.length} ticket(s) sin fecha válida (se usará fecha de importación)`
+    });
+  } else {
+    validacionesResultado.push({
+      tipo: 'ok',
+      icono: 'OK',
+      mensaje: 'Todos los tickets tienen fecha válida'
+    });
+  }
+
+  // Validación 5: Duplicados de Folio SAT en selección
+  const foliosSAT = tickets.map(t => t.numero_factura);
+  const duplicadosSAT = foliosSAT.filter((f, i) => foliosSAT.indexOf(f) !== i);
+  if (duplicadosSAT.length > 0) {
+    const unicosDuplicados = [...new Set(duplicadosSAT)];
+    validacionesResultado.push({
+      tipo: 'warn',
+      icono: '!',
+      mensaje: `Folios SAT repetidos en selección: ${unicosDuplicados.join(', ')}`
+    });
+  } else {
+    validacionesResultado.push({
+      tipo: 'ok',
+      icono: 'OK',
+      mensaje: 'Sin folios SAT duplicados en la selección'
+    });
+  }
+
+  // Validación 6: Consistencia de montos (productos vs total)
+  const inconsistencias = tickets.filter(t => {
+    if (!t.productos || t.productos.length === 0) return false;
+    const sumaProductos = t.productos.reduce((s, p) => s + (p.subtotal || 0), 0);
+    return Math.abs(sumaProductos - t.total) > 0.02;
+  });
+  if (inconsistencias.length > 0) {
+    validacionesResultado.push({
+      tipo: 'warn',
+      icono: '!',
+      mensaje: `${inconsistencias.length} ticket(s) con inconsistencia entre productos y total`
+    });
+  } else {
+    validacionesResultado.push({
+      tipo: 'ok',
+      icono: 'OK',
+      mensaje: 'Montos de productos consistentes con total'
+    });
+  }
+
+  // Calcular resumen
+  const montoTotal = tickets.reduce((s, t) => s + (t.total || 0), 0);
+  const fechas = tickets.map(t => new Date(t.fecha_factura)).filter(f => !isNaN(f.getTime()));
+  const fechaMin = fechas.length > 0 ? new Date(Math.min(...fechas)) : null;
+  const fechaMax = fechas.length > 0 ? new Date(Math.max(...fechas)) : null;
+
+  // Llenar modal
+  document.getElementById('val-total').textContent = tickets.length.toLocaleString('es-MX');
+  document.getElementById('val-monto').textContent = formatMoneda(montoTotal);
+  document.getElementById('val-rango').textContent = fechaMin && fechaMax
+    ? `${fechaMin.toLocaleDateString('es-MX')} — ${fechaMax.toLocaleDateString('es-MX')}`
+    : 'Sin fechas válidas';
+  document.getElementById('val-serie').textContent = `${serieActiva}${String(siguienteNumero).padStart(4, '0')} — ${serieActiva}${String(siguienteNumero + tickets.length - 1).padStart(4, '0')}`;
+
+  // Renderizar validaciones
+  const list = document.getElementById('validaciones-list');
+  list.innerHTML = validacionesResultado.map(v => `
+    <div class="validacion-item ${v.tipo}">
+      <span class="validacion-icon">${v.icono}</span>
+      <span>${v.mensaje}</span>
+    </div>
+  `).join('');
+
+  // Mostrar alerta si hay errores
+  const hayErrores = validacionesResultado.some(v => v.tipo === 'error');
+  const alertBox = document.getElementById('validacion-alert');
+  if (hayErrores) {
+    document.getElementById('validacion-alert-msg').textContent = 'Hay errores que deben corregirse antes de asignar folios. Revisa los tickets en la tabla.';
+    alertBox.classList.remove('hidden');
+    document.getElementById('btn-continuar-validacion').disabled = true;
+    document.getElementById('btn-continuar-validacion').style.opacity = '0.5';
+  } else {
+    alertBox.classList.add('hidden');
+    document.getElementById('btn-continuar-validacion').disabled = false;
+    document.getElementById('btn-continuar-validacion').style.opacity = '1';
+  }
+
+  // Guardar referencia para siguiente paso
+  ticketsPendientesAsignacion = tickets;
+
+  // Mostrar modal
+  document.getElementById('modal-validacion').classList.remove('hidden');
+}
+
+function mostrarConfirmacion() {
+  const tickets = ticketsPendientesAsignacion;
 
   // Ordenar cronológicamente
-  pendientesSeleccionados.sort((a, b) => new Date(a.fecha_factura) - new Date(b.fecha_factura));
-
-  // Asignar folios
-  pendientesSeleccionados.forEach(f => {
-    f.folio_fuera_de_linea = `${serieActiva}${String(siguienteNumero).padStart(4, '0')}`;
-    siguienteNumero++;
+  tickets.sort((a, b) => {
+    const fechaA = new Date(a.fecha_factura).getTime() || 0;
+    const fechaB = new Date(b.fecha_factura).getTime() || 0;
+    if (fechaA !== fechaB) return fechaA - fechaB;
+    return a.numero_factura.localeCompare(b.numero_factura);
   });
 
+  const preview = document.getElementById('confirmacion-preview');
+  preview.innerHTML = `
+    <div class="conf-row conf-row-header">
+      <span>Folio Asignado</span>
+      <span>Folio SAT / Cliente</span>
+      <span>Fecha</span>
+      <span style="text-align:right">Total</span>
+    </div>
+    ${tickets.map((t, idx) => {
+      const folioAsignado = `${serieActiva}${String(siguienteNumero + idx).padStart(4, '0')}`;
+      return `
+        <div class="conf-row">
+          <span class="conf-folio">${folioAsignado}</span>
+          <span class="conf-cliente" title="${t.numero_factura} - ${t.cliente}">${t.numero_factura} — ${t.cliente}</span>
+          <span class="conf-fecha">${new Date(t.fecha_factura).toLocaleDateString('es-MX')}</span>
+          <span class="conf-monto">${formatMoneda(t.total)}</span>
+        </div>
+      `;
+    }).join('')}
+  `;
+
+  const montoTotal = tickets.reduce((s, t) => s + (t.total || 0), 0);
+  document.getElementById('conf-total').textContent = tickets.length.toLocaleString('es-MX');
+  document.getElementById('conf-monto').textContent = formatMoneda(montoTotal);
+
+  document.getElementById('modal-confirmacion').classList.remove('hidden');
+}
+
+function ejecutarAsignacion() {
+  const tickets = ticketsPendientesAsignacion;
+  const folioInicial = siguienteNumero;
+  const folioFinal = siguienteNumero + tickets.length - 1;
+  const montoTotal = tickets.reduce((s, t) => s + (t.total || 0), 0);
+  const fechaEjecucion = new Date().toISOString();
+
+  // Asignar folios
+  tickets.forEach((t, idx) => {
+    t.folio_fuera_de_linea = `${serieActiva}${String(siguienteNumero + idx).padStart(4, '0')}`;
+    t.fecha_asignacion_folio = fechaEjecucion;
+  });
+
+  // Actualizar contador
+  siguienteNumero += tickets.length;
   localStorage.setItem(`serie_${serieActiva}_numero`, siguienteNumero);
   document.getElementById('siguiente-folio').textContent = `${serieActiva}${String(siguienteNumero).padStart(4, '0')}`;
 
+  // Guardar en localStorage
   guardarFacturas();
+
+  // Registrar auditoría
+  const auditoria = JSON.parse(localStorage.getItem('auditoria_folios') || '[]');
+  auditoria.push({
+    fecha: fechaEjecucion,
+    serie: serieActiva,
+    folioInicial: `${serieActiva}${String(folioInicial).padStart(4, '0')}`,
+    folioFinal: `${serieActiva}${String(folioFinal).padStart(4, '0')}`,
+    cantidad: tickets.length,
+    montoTotal: montoTotal,
+    usuario: 'admin@gruposibru.com',
+    tickets: tickets.map(t => ({
+      folioAsignado: t.folio_fuera_de_linea,
+      folioSAT: t.numero_factura,
+      cliente: t.cliente,
+      total: t.total
+    }))
+  });
+  localStorage.setItem('auditoria_folios', JSON.stringify(auditoria));
+
+  // Cerrar modal de confirmación
+  document.getElementById('modal-confirmacion').classList.add('hidden');
+
+  // Mostrar resultado
+  document.getElementById('resultado-msg').textContent = `Se asignaron ${tickets.length} folios correctamente en la serie ${serieActiva}.`;
+  document.getElementById('resultado-detalle').innerHTML = `
+    <div class="resultado-detalle-row">
+      <span class="resultado-detalle-label">Serie</span>
+      <span class="resultado-detalle-value">${serieActiva}</span>
+    </div>
+    <div class="resultado-detalle-row">
+      <span class="resultado-detalle-label">Rango asignado</span>
+      <span class="resultado-detalle-value">${serieActiva}${String(folioInicial).padStart(4, '0')} — ${serieActiva}${String(folioFinal).padStart(4, '0')}</span>
+    </div>
+    <div class="resultado-detalle-row">
+      <span class="resultado-detalle-label">Cantidad</span>
+      <span class="resultado-detalle-value">${tickets.length}</span>
+    </div>
+    <div class="resultado-detalle-row">
+      <span class="resultado-detalle-label">Monto total</span>
+      <span class="resultado-detalle-value">${formatMoneda(montoTotal)}</span>
+    </div>
+    <div class="resultado-detalle-row">
+      <span class="resultado-detalle-label">Siguiente folio</span>
+      <span class="resultado-detalle-value">${serieActiva}${String(siguienteNumero).padStart(4, '0')}</span>
+    </div>
+  `;
+  document.getElementById('resultado-auditoria').innerHTML = `
+    <strong>Registro de auditoría</strong>
+    Fecha: ${new Date(fechaEjecucion).toLocaleString('es-MX')}<br>
+    Usuario: admin@gruposibru.com<br>
+    Folios asignados: ${serieActiva}${String(folioInicial).padStart(4, '0')} a ${serieActiva}${String(folioFinal).padStart(4, '0')}
+  `;
+  document.getElementById('modal-resultado').classList.remove('hidden');
+
+  // Actualizar UI
   renderizarTabla();
   actualizarKPIs();
   aplicarFiltros();
-
-  alert(`Folios asignados: ${pendientesSeleccionados.length} ticket(s)`);
 }
 
 function cambiarSerie() {

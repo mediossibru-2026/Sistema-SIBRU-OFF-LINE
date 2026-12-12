@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Facturacion - Grupo SIBRU</title>
+  <link rel="stylesheet" href="css/facturacion.css">
+</head>
+<body>
+  <header class="main-header">
+    <div class="header-left">
+      <div class="header-logo">SIBRU</div>
+      <h1>Modulo de Facturacion <span>| Fuera de Linea</span></h1>
+    </div>
+    <div class="header-right">
+      <span class="user-badge">admin@gruposibru.com</span>
+      <button class="btn-logout">Salir</button>
+    </div>
+  </header>
+
+  <nav class="nav-tabs">
+    <div class="nav-tab active" data-tab="importacion">Importacion</div>
+    <div class="nav-tab" data-tab="facturas">Facturas</div>
+    <div class="nav-tab" data-tab="asignacion">Asignacion de Folios</div>
+    <div class="nav-tab" data-tab="reportes">Reportes</div>
+    <div class="nav-tab" data-tab="configuracion">Configuracion</div>
+  </nav>
+
+  <main class="main-content">
+    <div id="tab-importacion" class="tab-content active">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-value" id="kpi-importadas">0</div>
+          <div class="kpi-label">Facturas Importadas</div>
+        </div>
+        <div class="kpi-card orange">
+          <div class="kpi-value" id="kpi-pendientes">0</div>
+          <div class="kpi-label">Pendientes de Folio</div>
+        </div>
+        <div class="kpi-card blue">
+          <div class="kpi-value" id="kpi-asignados">0</div>
+          <div class="kpi-label">Folios Asignados</div>
+        </div>
+        <div class="kpi-card purple">
+          <div class="kpi-value" id="kpi-monto">$0.00</div>
+          <div class="kpi-label">Monto Total Facturado</div>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <div class="import-zone">
+          <input type="file" id="file-import" accept=".xlsx,.xls" style="display:none">
+          <button class="btn-primary" id="btn-importar">Importar desde Excel</button>
+          <button class="btn-outline" id="btn-historial">Historial de Importaciones</button>
+        </div>
+        <div class="import-info">
+          Ultima importacion: <strong id="ultima-importacion">N/A</strong>
+        </div>
+        <button class="btn-secondary" id="btn-asignar-folios">Asignar Folios Fuera de Linea</button>
+      </div>
+
+      <div class="filters-panel">
+        <div class="filter-group">
+          <label>Fecha Desde</label>
+          <input type="date" id="filter-fecha-desde">
+        </div>
+        <div class="filter-group">
+          <label>Fecha Hasta</label>
+          <input type="date" id="filter-fecha-hasta">
+        </div>
+        <div class="filter-group">
+          <label>Folio Fuera de Linea</label>
+          <input type="text" id="filter-folio-fuera" placeholder="Ej: EN0001">
+        </div>
+        <div class="filter-group">
+          <label>Folio SAT</label>
+          <input type="text" id="filter-folio-sat" placeholder="Ej: FM6662">
+        </div>
+        <div class="filter-group">
+          <label>Cliente</label>
+          <select id="filter-cliente">
+            <option value="">Todos los clientes</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Forma de Pago</label>
+          <select id="filter-forma-pago">
+            <option value="">Todas</option>
+            <option value="Efectivo">Efectivo</option>
+            <option value="Transferencia">Transferencia</option>
+            <option value="Credito">Credito</option>
+            <option value="TD">TD</option>
+            <option value="TC">TC</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <div class="table-header">
+          <h3>Facturas Importadas</h3>
+          <span class="count" id="table-count">Mostrando 0 de 0</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Folio Fuera de Linea</th>
+              <th>Folio SAT</th>
+              <th>Cliente</th>
+              <th>Fecha Factura</th>
+              <th>Forma Pago</th>
+              <th>Total</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="table-body">
+            <tr>
+              <td colspan="8" style="text-align:center;padding:40px;color:#888">
+                No hay facturas importadas. Haz clic en "Importar desde Excel" para comenzar.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="footer-info">
+        <div class="serie-config">
+          <span>Serie activa:</span>
+          <span class="serie-badge" id="serie-activa">EN</span>
+          <span>Siguiente folio: <strong id="siguiente-folio">EN0001</strong></span>
+        </div>
+        <div>
+          <button class="btn-outline" id="btn-cambiar-serie">Cambiar Serie</button>
+        </div>
+        <div>
+          <button class="btn-outline" id="btn-exportar-csv">Exportar CSV</button>
+          <button class="btn-primary" id="btn-exportar-pdf">Exportar PDF</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-facturas" class="tab-content">
+      <h2>Vista Detallada de Facturas</h2>
+      <p>Contenido en desarrollo...</p>
+    </div>
+
+    <div id="tab-asignacion" class="tab-content">
+      <h2>Asignacion de Folios Fuera de Linea</h2>
+      <p>Contenido en desarrollo...</p>
+    </div>
+
+    <div id="tab-reportes" class="tab-content">
+      <h2>Reportes</h2>
+      <p>Contenido en desarrollo...</p>
+    </div>
+
+    <div id="tab-configuracion" class="tab-content">
+      <h2>Configuracion</h2>
+      <p>Contenido en desarrollo...</p>
+    </div>
+  </main>
+
+  <div id="modal-duplicados" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Facturas Duplicadas Detectadas</h3>
+        <button class="modal-close" id="btn-cerrar-duplicados">X</button>
+      </div>
+      <div class="modal-body">
+        <p>Se encontraron <strong id="duplicados-count">0</strong> facturas que ya existen en el sistema.</p>
+        <div id="duplicados-list"></div>
+        <div class="modal-actions">
+          <button class="btn-primary" id="btn-actualizar">Actualizar</button>
+          <button class="btn-outline" id="btn-ignorar">Ignorar</button>
+          <button class="btn-secondary" id="btn-rechazar">Rechazar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script type="module" src="js/facturacion/main-facturacion.js"></script>
+</body>
+</html>

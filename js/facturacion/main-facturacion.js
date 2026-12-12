@@ -1,8 +1,6 @@
 // js/facturacion/main-facturacion.js
 import { procesarArchivoExcel } from './importador.js';
 import { validarDuplicados } from './validador.js';
-import { procesarArchivoExcel } from './importador.js';
-import { validarDuplicados } from './validador.js';
 import { imprimirTicketIndividual, imprimirLote } from './impresor.js';
 
 console.log('Modulo de Tickets iniciado');

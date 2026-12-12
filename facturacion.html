@@ -193,6 +193,91 @@
     </div>
   </div>
 
+<!-- MODAL: Validación previa -->
+<div id="modal-validacion" class="modal hidden">
+  <div class="modal-content modal-validacion">
+    <div class="modal-header">
+      <h3>Validación Previa</h3>
+      <button class="modal-close" id="btn-cerrar-validacion">X</button>
+    </div>
+    <div class="modal-body modal-validacion-body">
+      <div class="validacion-resumen">
+        <div class="validacion-stat">
+          <span class="validacion-stat-label">Tickets a procesar</span>
+          <span class="validacion-stat-value" id="val-total">0</span>
+        </div>
+        <div class="validacion-stat">
+          <span class="validacion-stat-label">Monto total</span>
+          <span class="validacion-stat-value" id="val-monto">$0.00</span>
+        </div>
+        <div class="validacion-stat">
+          <span class="validacion-stat-label">Rango de fechas</span>
+          <span class="validacion-stat-value" id="val-rango">—</span>
+        </div>
+        <div class="validacion-stat">
+          <span class="validacion-stat-label">Serie a aplicar</span>
+          <span class="validacion-stat-value" id="val-serie">—</span>
+        </div>
+      </div>
+
+      <h4 class="productos-title">Validaciones</h4>
+      <div id="validaciones-list"></div>
+
+      <div class="validacion-alert hidden" id="validacion-alert">
+        <strong>Advertencia:</strong>
+        <span id="validacion-alert-msg"></span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" id="btn-cancelar-validacion">Cancelar</button>
+      <button class="btn-primary" id="btn-continuar-validacion">Continuar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Confirmación con resumen -->
+<div id="modal-confirmacion" class="modal hidden">
+  <div class="modal-content modal-confirmacion">
+    <div class="modal-header">
+      <h3>Confirmar Asignación de Folios</h3>
+      <button class="modal-close" id="btn-cerrar-confirmacion">X</button>
+    </div>
+    <div class="modal-body modal-confirmacion-body">
+      <p class="confirmacion-intro">Los siguientes tickets recibirán folio en orden cronológico:</p>
+      <div class="confirmacion-preview" id="confirmacion-preview"></div>
+      <div class="confirmacion-total-bar">
+        <span>Total de tickets:</span>
+        <strong id="conf-total">0</strong>
+        <span>Monto total:</span>
+        <strong id="conf-monto">$0.00</strong>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" id="btn-cancelar-confirmacion">Cancelar</button>
+      <button class="btn-secondary" id="btn-ejecutar-asignacion">Ejecutar Asignación</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Resultado de asignación -->
+<div id="modal-resultado" class="modal hidden">
+  <div class="modal-content modal-resultado">
+    <div class="modal-header">
+      <h3>Asignación Completada</h3>
+      <button class="modal-close" id="btn-cerrar-resultado">X</button>
+    </div>
+    <div class="modal-body modal-resultado-body">
+      <div class="resultado-icon">OK</div>
+      <p class="resultado-msg" id="resultado-msg"></p>
+      <div class="resultado-detalle" id="resultado-detalle"></div>
+      <div class="resultado-auditoria" id="resultado-auditoria"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-primary" id="btn-cerrar-resultado-footer">Cerrar</button>
+    </div>
+  </div>
+</div>
+  
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script type="module" src="js/facturacion/main-facturacion.js"></script>
   <!-- MODAL: Ver detalle de ticket -->

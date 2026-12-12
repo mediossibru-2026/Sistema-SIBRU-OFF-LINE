@@ -2,7 +2,7 @@
 import { procesarArchivoExcel } from './importador.js';
 import { validarDuplicados } from './validador.js';
 
-console.log('Modulo de Facturacion iniciado');
+console.log('Modulo de Tickets iniciado');
 
 const SERIES_MENSUALES = {
   0: 'EN', 1: 'FE', 2: 'MR', 3: 'AB', 4: 'MY', 5: 'JN',
@@ -14,6 +14,15 @@ let serieActiva = 'EN';
 let siguienteNumero = 1;
 let duplicadosTemp = [];
 let nuevasFacturasTemp = [];
+
+// Formato de moneda mexicano: 1,234.56
+function formatMoneda(valor) {
+  if (valor === null || valor === undefined || isNaN(valor)) return '$0.00';
+  return '$' + Number(valor).toLocaleString('es-MX', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
 
 document.addEventListener('DOMContentLoaded', async () => {
   console.log('DOM cargado');
@@ -52,6 +61,7 @@ function setupEventListeners() {
   document.getElementById('btn-exportar-pdf').addEventListener('click', exportarPDF);
   document.getElementById('btn-cambiar-serie').addEventListener('click', cambiarSerie);
 
+  // Filtros
   ['filter-fecha-desde', 'filter-fecha-hasta', 'filter-cliente', 'filter-forma-pago'].forEach(id => {
     document.getElementById(id).addEventListener('change', aplicarFiltros);
   });
@@ -59,19 +69,21 @@ function setupEventListeners() {
     document.getElementById(id).addEventListener('input', aplicarFiltros);
   });
 
+  // Boton limpiar filtros
+  const btnLimpiar = document.createElement('button');
+  btnLimpiar.className = 'btn-limpiar';
+  btnLimpiar.textContent = 'Limpiar filtros';
+  btnLimpiar.addEventListener('click', limpiarFiltros);
+  document.querySelector('.filters-panel').appendChild(btnLimpiar);
+
+  // Modal duplicados
   document.getElementById('btn-cerrar-duplicados').addEventListener('click', () => {
     document.getElementById('modal-duplicados').classList.add('hidden');
   });
 
-  document.getElementById('btn-actualizar').addEventListener('click', () => {
-    procesarDuplicados('actualizar');
-  });
-  document.getElementById('btn-ignorar').addEventListener('click', () => {
-    procesarDuplicados('ignorar');
-  });
-  document.getElementById('btn-rechazar').addEventListener('click', () => {
-    procesarDuplicados('rechazar');
-  });
+  document.getElementById('btn-actualizar').addEventListener('click', () => procesarDuplicados('actualizar'));
+  document.getElementById('btn-ignorar').addEventListener('click', () => procesarDuplicados('ignorar'));
+  document.getElementById('btn-rechazar').addEventListener('click', () => procesarDuplicados('rechazar'));
 }
 
 function switchTab(tabName) {
@@ -113,7 +125,7 @@ function mostrarModalDuplicados(duplicados) {
   const list = document.getElementById('duplicados-list');
   list.innerHTML = duplicados.map(f => `
     <div class="duplicado-item">
-      <strong>${f.numero_factura}</strong> - ${f.cliente} - $${f.total.toFixed(2)} - ${f.ticket_microsip}
+      <strong>${f.numero_factura}</strong> - ${f.cliente} - ${formatMoneda(f.total)} - ${f.ticket_microsip}
     </div>
   `).join('');
   modal.classList.remove('hidden');
@@ -160,8 +172,9 @@ async function renderizarTabla(datos = null) {
   const datosAMostrar = datos || facturas;
 
   if (datosAMostrar.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:40px;color:#888">No hay facturas importadas.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:40px;color:#888">No hay tickets importados.</td></tr>`;
     count.textContent = 'Mostrando 0 de 0';
+    actualizarTotales(datosAMostrar);
     return;
   }
 
@@ -172,7 +185,7 @@ async function renderizarTabla(datos = null) {
       <td class="cliente-name">${f.cliente}</td>
       <td>${new Date(f.fecha_factura).toLocaleDateString('es-MX')}</td>
       <td><span class="forma-pago">${f.forma_pago}</span></td>
-      <td><strong>$${f.total.toFixed(2)}</strong></td>
+      <td><strong>${formatMoneda(f.total)}</strong></td>
       <td><span class="status-badge ${f.folio_fuera_de_linea ? 'status-facturado' : 'status-pendiente'}">${f.folio_fuera_de_linea ? 'Facturado' : 'Pendiente'}</span></td>
       <td class="actions-cell">
         <button class="btn-icon" onclick="verFactura('${f.numero_factura}')">Ver</button>
@@ -182,18 +195,25 @@ async function renderizarTabla(datos = null) {
   `).join('');
 
   count.textContent = `Mostrando ${datosAMostrar.length} de ${facturas.length}`;
+  actualizarTotales(datosAMostrar);
+}
+
+function actualizarTotales(datos) {
+  const totalMonto = datos.reduce((sum, f) => sum + (f.total || 0), 0);
+  document.getElementById('total-monto').textContent = formatMoneda(totalMonto);
+  document.getElementById('total-count').textContent = `${datos.length} ticket${datos.length !== 1 ? 's' : ''}`;
 }
 
 function actualizarKPIs() {
   const total = facturas.length;
   const pendientes = facturas.filter(f => !f.folio_fuera_de_linea).length;
   const asignados = facturas.filter(f => f.folio_fuera_de_linea).length;
-  const monto = facturas.reduce((sum, f) => sum + f.total, 0);
+  const monto = facturas.reduce((sum, f) => sum + (f.total || 0), 0);
 
-  document.getElementById('kpi-importadas').textContent = total;
-  document.getElementById('kpi-pendientes').textContent = pendientes;
-  document.getElementById('kpi-asignados').textContent = asignados;
-  document.getElementById('kpi-monto').textContent = `$${monto.toFixed(2)}`;
+  document.getElementById('kpi-importadas').textContent = total.toLocaleString('es-MX');
+  document.getElementById('kpi-pendientes').textContent = pendientes.toLocaleString('es-MX');
+  document.getElementById('kpi-asignados').textContent = asignados.toLocaleString('es-MX');
+  document.getElementById('kpi-monto').textContent = formatMoneda(monto);
 }
 
 function actualizarFiltroClientes() {
@@ -231,14 +251,24 @@ function aplicarFiltros() {
   renderizarTabla(filtradas);
 }
 
+function limpiarFiltros() {
+  document.getElementById('filter-fecha-desde').value = '';
+  document.getElementById('filter-fecha-hasta').value = '';
+  document.getElementById('filter-folio-fuera').value = '';
+  document.getElementById('filter-folio-sat').value = '';
+  document.getElementById('filter-cliente').value = '';
+  document.getElementById('filter-forma-pago').value = '';
+  renderizarTabla(facturas);
+}
+
 function asignarFolios() {
   const pendientes = facturas.filter(f => !f.folio_fuera_de_linea);
   if (pendientes.length === 0) {
-    alert('No hay facturas pendientes de folio');
+    alert('No hay tickets pendientes de folio');
     return;
   }
 
-  if (!confirm(`Se asignaran folios a ${pendientes.length} facturas en orden cronologico. Continuar?`)) return;
+  if (!confirm(`Se asignaran folios a ${pendientes.length} tickets en orden cronologico. Continuar?`)) return;
 
   pendientes.sort((a, b) => new Date(a.fecha_factura) - new Date(b.fecha_factura));
 
@@ -255,7 +285,7 @@ function asignarFolios() {
   actualizarKPIs();
   aplicarFiltros();
 
-  alert(`Folios asignados: ${pendientes.length} facturas`);
+  alert(`Folios asignados: ${pendientes.length} tickets`);
 }
 
 function cambiarSerie() {
@@ -272,7 +302,7 @@ function cambiarSerie() {
 
 function exportarCSV() {
   if (facturas.length === 0) {
-    alert('No hay facturas para exportar');
+    alert('No hay tickets para exportar');
     return;
   }
 
@@ -292,7 +322,7 @@ function exportarCSV() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `facturas_${new Date().toISOString().split('T')[0]}.csv`;
+  a.download = `tickets_${new Date().toISOString().split('T')[0]}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -304,9 +334,9 @@ function exportarPDF() {
 window.verFactura = (numeroFactura) => {
   const f = facturas.find(x => x.numero_factura === numeroFactura);
   if (!f) return;
-  alert(`Factura: ${f.numero_factura}\nCliente: ${f.cliente}\nFolio Fuera de Linea: ${f.folio_fuera_de_linea || 'Pendiente'}\nTotal: $${f.total.toFixed(2)}\nProductos: ${f.productos.length}`);
+  alert(`Factura: ${f.numero_factura}\nCliente: ${f.cliente}\nFolio Fuera de Linea: ${f.folio_fuera_de_linea || 'Pendiente'}\nTotal: ${formatMoneda(f.total)}\nProductos: ${f.productos.length}`);
 };
 
 window.imprimirFactura = (numeroFactura) => {
-  alert('Impresion de factura en desarrollo - Sprint 3');
+  alert('Impresion de ticket en desarrollo - Sprint 3');
 };

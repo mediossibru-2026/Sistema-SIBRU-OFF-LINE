@@ -74,11 +74,12 @@ document.getElementById('btn-cerrar-ver').addEventListener('click', () => {
 document.getElementById('btn-cerrar-ver-footer').addEventListener('click', () => {
   document.getElementById('modal-ver-detalle').classList.add('hidden');
 });
-document.getElementById('btn-imprimir-desde-modal').addEventListener('click', () => {
-  const folioSat = document.getElementById('det-folio-sat').textContent;
-  document.getElementById('modal-ver-detalle').classList.add('hidden');
-  imprimirFactura(folioSat);
-});
+  document.getElementById('btn-imprimir-desde-modal').addEventListener('click', async () => {
+    document.getElementById('modal-ver-detalle').classList.add('hidden');
+    if (window._ticketActual) {
+      await imprimirTicketIndividual(window._ticketActual);
+    }
+  });
 
   ['filter-fecha-desde', 'filter-fecha-hasta', 'filter-cliente', 'filter-forma-pago'].forEach(id => {
     document.getElementById(id).addEventListener('change', aplicarFiltros);
@@ -92,6 +93,13 @@ document.getElementById('btn-imprimir-desde-modal').addEventListener('click', ()
   btnLimpiar.textContent = 'Limpiar filtros';
   btnLimpiar.addEventListener('click', limpiarFiltros);
   document.querySelector('.filters-panel').appendChild(btnLimpiar);
+
+    // Botón imprimir lote
+  const btnImprimirLote = document.createElement('button');
+  btnImprimirLote.className = 'btn-imprimir-lote';
+  btnImprimirLote.textContent = 'Imprimir seleccionados';
+  btnImprimirLote.addEventListener('click', imprimirSeleccionados);
+  document.querySelector('.filters-panel').appendChild(btnImprimirLote);
 
   document.getElementById('btn-cerrar-duplicados').addEventListener('click', () => {
     document.getElementById('modal-duplicados').classList.add('hidden');
@@ -750,7 +758,8 @@ window.verFactura = (numeroFactura) => {
   } else {
     tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#888;padding:20px">Sin productos</td></tr>';
   }
-
+  // Guardar referencia del ticket actual para impresión desde modal
+  window._ticketActual = f;
   document.getElementById('modal-ver-detalle').classList.remove('hidden');
 };
 
@@ -775,3 +784,22 @@ window.imprimirFactura = async (numeroFactura) => {
   }
   await imprimirTicketIndividual(f);
 };
+async function imprimirSeleccionados() {
+  const seleccionados = facturas.filter(f => {
+    const ticketId = `${f.numero_factura}_${f.ticket_microsip}`;
+    return ticketsSeleccionados.has(ticketId) && f.folio_fuera_de_linea;
+  });
+
+  if (seleccionados.length === 0) {
+    alert('Selecciona tickets que ya tengan folio asignado');
+    return;
+  }
+
+  const sinFolio = ticketsSeleccionados.size - seleccionados.length;
+  let msg = `Se imprimirán ${seleccionados.length} ticket(s)`;
+  if (sinFolio > 0) msg += `. ${sinFolio} ticket(s) sin folio serán omitidos.`;
+
+  if (!confirm(msg)) return;
+
+  await imprimirLote(seleccionados);
+}

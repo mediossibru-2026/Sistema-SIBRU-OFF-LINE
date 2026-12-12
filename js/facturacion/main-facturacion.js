@@ -14,8 +14,8 @@ let serieActiva = 'EN';
 let siguienteNumero = 1;
 let duplicadosTemp = [];
 let nuevasFacturasTemp = [];
+let ticketsSeleccionados = new Set();
 
-// Formato de moneda mexicano: 1,234.56
 function formatMoneda(valor) {
   if (valor === null || valor === undefined || isNaN(valor)) return '$0.00';
   return '$' + Number(valor).toLocaleString('es-MX', {
@@ -61,7 +61,6 @@ function setupEventListeners() {
   document.getElementById('btn-exportar-pdf').addEventListener('click', exportarPDF);
   document.getElementById('btn-cambiar-serie').addEventListener('click', cambiarSerie);
 
-  // Filtros
   ['filter-fecha-desde', 'filter-fecha-hasta', 'filter-cliente', 'filter-forma-pago'].forEach(id => {
     document.getElementById(id).addEventListener('change', aplicarFiltros);
   });
@@ -69,14 +68,12 @@ function setupEventListeners() {
     document.getElementById(id).addEventListener('input', aplicarFiltros);
   });
 
-  // Boton limpiar filtros
   const btnLimpiar = document.createElement('button');
   btnLimpiar.className = 'btn-limpiar';
   btnLimpiar.textContent = 'Limpiar filtros';
   btnLimpiar.addEventListener('click', limpiarFiltros);
   document.querySelector('.filters-panel').appendChild(btnLimpiar);
 
-  // Modal duplicados
   document.getElementById('btn-cerrar-duplicados').addEventListener('click', () => {
     document.getElementById('modal-duplicados').classList.add('hidden');
   });
@@ -84,6 +81,23 @@ function setupEventListeners() {
   document.getElementById('btn-actualizar').addEventListener('click', () => procesarDuplicados('actualizar'));
   document.getElementById('btn-ignorar').addEventListener('click', () => procesarDuplicados('ignorar'));
   document.getElementById('btn-rechazar').addEventListener('click', () => procesarDuplicados('rechazar'));
+
+  // Checkbox "seleccionar todos"
+  document.getElementById('select-all').addEventListener('change', (e) => {
+    const checkboxes = document.querySelectorAll('.ticket-checkbox');
+    checkboxes.forEach(cb => {
+      cb.checked = e.target.checked;
+      const ticketId = cb.dataset.ticketId;
+      if (e.target.checked) {
+        ticketsSeleccionados.add(ticketId);
+        cb.closest('tr').classList.add('selected');
+      } else {
+        ticketsSeleccionados.delete(ticketId);
+        cb.closest('tr').classList.remove('selected');
+      }
+    });
+    actualizarContadorSeleccionados();
+  });
 }
 
 function switchTab(tabName) {
@@ -172,30 +186,74 @@ async function renderizarTabla(datos = null) {
   const datosAMostrar = datos || facturas;
 
   if (datosAMostrar.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:40px;color:#888">No hay tickets importados.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:40px;color:#888">No hay tickets importados.</td></tr>`;
     count.textContent = 'Mostrando 0 de 0';
     actualizarTotales(datosAMostrar);
     return;
   }
 
-  tbody.innerHTML = datosAMostrar.map(f => `
-    <tr>
-      <td>${f.folio_fuera_de_linea ? `<span class="folio-fuera">${f.folio_fuera_de_linea}</span>` : '<span class="folio-pending">Por asignar</span>'}</td>
-      <td><span class="folio-sat">${f.numero_factura}</span></td>
-      <td class="cliente-name">${f.cliente}</td>
-      <td>${new Date(f.fecha_factura).toLocaleDateString('es-MX')}</td>
-      <td><span class="forma-pago">${f.forma_pago}</span></td>
-      <td><strong>${formatMoneda(f.total)}</strong></td>
-      <td><span class="status-badge ${f.folio_fuera_de_linea ? 'status-facturado' : 'status-pendiente'}">${f.folio_fuera_de_linea ? 'Facturado' : 'Pendiente'}</span></td>
-      <td class="actions-cell">
-        <button class="btn-icon" onclick="verFactura('${f.numero_factura}')">Ver</button>
-        <button class="btn-icon" onclick="imprimirFactura('${f.numero_factura}')">Imprimir</button>
-      </td>
-    </tr>
-  `).join('');
+  tbody.innerHTML = datosAMostrar.map(f => {
+    const ticketId = `${f.numero_factura}_${f.ticket_microsip}`;
+    const isSelected = ticketsSeleccionados.has(ticketId);
+    
+    return `
+      <tr class="${isSelected ? 'selected' : ''}" data-ticket-id="${ticketId}">
+        <td class="checkbox-col">
+          <input type="checkbox" class="ticket-checkbox" data-ticket-id="${ticketId}" ${isSelected ? 'checked' : ''}>
+        </td>
+        <td>${f.folio_fuera_de_linea ? `<span class="folio-fuera">${f.folio_fuera_de_linea}</span>` : '<span class="folio-pending">Por asignar</span>'}</td>
+        <td><span class="folio-sat">${f.numero_factura}</span></td>
+        <td class="cliente-name">${f.cliente}</td>
+        <td>${new Date(f.fecha_factura).toLocaleDateString('es-MX')}</td>
+        <td><span class="forma-pago">${f.forma_pago}</span></td>
+        <td><strong>${formatMoneda(f.total)}</strong></td>
+        <td><span class="status-badge ${f.folio_fuera_de_linea ? 'status-facturado' : 'status-pendiente'}">${f.folio_fuera_de_linea ? 'Facturado' : 'Pendiente'}</span></td>
+        <td class="actions-cell">
+          <button class="btn-icon" onclick="verFactura('${f.numero_factura}')">Ver</button>
+          <button class="btn-icon" onclick="imprimirFactura('${f.numero_factura}')">Imprimir</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  // Agregar event listeners a los checkboxes
+  document.querySelectorAll('.ticket-checkbox').forEach(cb => {
+    cb.addEventListener('change', (e) => {
+      const ticketId = cb.dataset.ticketId;
+      if (e.target.checked) {
+        ticketsSeleccionados.add(ticketId);
+        cb.closest('tr').classList.add('selected');
+      } else {
+        ticketsSeleccionados.delete(ticketId);
+        cb.closest('tr').classList.remove('selected');
+      }
+      actualizarContadorSeleccionados();
+      actualizarSelectAll();
+    });
+  });
 
   count.textContent = `Mostrando ${datosAMostrar.length} de ${facturas.length}`;
   actualizarTotales(datosAMostrar);
+  actualizarContadorSeleccionados();
+  actualizarSelectAll();
+}
+
+function actualizarSelectAll() {
+  const checkboxes = document.querySelectorAll('.ticket-checkbox');
+  const selectAll = document.getElementById('select-all');
+  
+  if (checkboxes.length === 0) {
+    selectAll.checked = false;
+    return;
+  }
+  
+  const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+  selectAll.checked = allChecked;
+}
+
+function actualizarContadorSeleccionados() {
+  const count = ticketsSeleccionados.size;
+  document.getElementById('selected-count').textContent = `${count} seleccionado${count !== 1 ? 's' : ''}`;
 }
 
 function actualizarTotales(datos) {
@@ -262,17 +320,28 @@ function limpiarFiltros() {
 }
 
 function asignarFolios() {
-  const pendientes = facturas.filter(f => !f.folio_fuera_de_linea);
-  if (pendientes.length === 0) {
-    alert('No hay tickets pendientes de folio');
+  // Obtener solo los tickets seleccionados que estén pendientes
+  const pendientesSeleccionados = facturas.filter(f => {
+    const ticketId = `${f.numero_factura}_${f.ticket_microsip}`;
+    return ticketsSeleccionados.has(ticketId) && !f.folio_fuera_de_linea;
+  });
+
+  if (pendientesSeleccionados.length === 0) {
+    if (ticketsSeleccionados.size === 0) {
+      alert('Selecciona al menos un ticket pendiente de folio');
+    } else {
+      alert('Los tickets seleccionados ya tienen folio asignado');
+    }
     return;
   }
 
-  if (!confirm(`Se asignaran folios a ${pendientes.length} tickets en orden cronologico. Continuar?`)) return;
+  if (!confirm(`Se asignaran folios a ${pendientesSeleccionados.length} ticket(s) seleccionado(s) en orden cronologico. Continuar?`)) return;
 
-  pendientes.sort((a, b) => new Date(a.fecha_factura) - new Date(b.fecha_factura));
+  // Ordenar cronológicamente
+  pendientesSeleccionados.sort((a, b) => new Date(a.fecha_factura) - new Date(b.fecha_factura));
 
-  pendientes.forEach(f => {
+  // Asignar folios
+  pendientesSeleccionados.forEach(f => {
     f.folio_fuera_de_linea = `${serieActiva}${String(siguienteNumero).padStart(4, '0')}`;
     siguienteNumero++;
   });
@@ -285,7 +354,7 @@ function asignarFolios() {
   actualizarKPIs();
   aplicarFiltros();
 
-  alert(`Folios asignados: ${pendientes.length} tickets`);
+  alert(`Folios asignados: ${pendientesSeleccionados.length} ticket(s)`);
 }
 
 function cambiarSerie() {

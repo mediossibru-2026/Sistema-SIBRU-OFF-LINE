@@ -1,0 +1,312 @@
+// js/facturacion/main-facturacion.js
+import { procesarArchivoExcel } from './importador.js';
+import { validarDuplicados } from './validador.js';
+
+console.log('Modulo de Facturacion iniciado');
+
+const SERIES_MENSUALES = {
+  0: 'EN', 1: 'FE', 2: 'MR', 3: 'AB', 4: 'MY', 5: 'JN',
+  6: 'JL', 7: 'AG', 8: 'SP', 9: 'OC', 10: 'NV', 11: 'DC'
+};
+
+let facturas = [];
+let serieActiva = 'EN';
+let siguienteNumero = 1;
+let duplicadosTemp = [];
+let nuevasFacturasTemp = [];
+
+document.addEventListener('DOMContentLoaded', async () => {
+  console.log('DOM cargado');
+  await cargarConfiguracion();
+  setupEventListeners();
+  await cargarFacturas();
+});
+
+async function cargarConfiguracion() {
+  const mesActual = new Date().getMonth();
+  serieActiva = SERIES_MENSUALES[mesActual];
+  const stored = localStorage.getItem(`serie_${serieActiva}_numero`);
+  siguienteNumero = stored ? parseInt(stored) : 1;
+  document.getElementById('serie-activa').textContent = serieActiva;
+  document.getElementById('siguiente-folio').textContent = `${serieActiva}${String(siguienteNumero).padStart(4, '0')}`;
+  console.log(`Serie activa: ${serieActiva}, Siguiente: ${siguienteNumero}`);
+}
+
+function setupEventListeners() {
+  document.querySelectorAll('.nav-tab').forEach(tab => {
+    tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+  });
+
+  document.getElementById('btn-importar').addEventListener('click', () => {
+    document.getElementById('file-import').click();
+  });
+
+  document.getElementById('file-import').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (file) await importarArchivo(file);
+    e.target.value = '';
+  });
+
+  document.getElementById('btn-asignar-folios').addEventListener('click', asignarFolios);
+  document.getElementById('btn-exportar-csv').addEventListener('click', exportarCSV);
+  document.getElementById('btn-exportar-pdf').addEventListener('click', exportarPDF);
+  document.getElementById('btn-cambiar-serie').addEventListener('click', cambiarSerie);
+
+  ['filter-fecha-desde', 'filter-fecha-hasta', 'filter-cliente', 'filter-forma-pago'].forEach(id => {
+    document.getElementById(id).addEventListener('change', aplicarFiltros);
+  });
+  ['filter-folio-fuera', 'filter-folio-sat'].forEach(id => {
+    document.getElementById(id).addEventListener('input', aplicarFiltros);
+  });
+
+  document.getElementById('btn-cerrar-duplicados').addEventListener('click', () => {
+    document.getElementById('modal-duplicados').classList.add('hidden');
+  });
+
+  document.getElementById('btn-actualizar').addEventListener('click', () => {
+    procesarDuplicados('actualizar');
+  });
+  document.getElementById('btn-ignorar').addEventListener('click', () => {
+    procesarDuplicados('ignorar');
+  });
+  document.getElementById('btn-rechazar').addEventListener('click', () => {
+    procesarDuplicados('rechazar');
+  });
+}
+
+function switchTab(tabName) {
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`.nav-tab[data-tab="${tabName}"]`).classList.add('active');
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById(`tab-${tabName}`).classList.add('active');
+}
+
+async function importarArchivo(file) {
+  console.log(`Importando: ${file.name}`);
+  try {
+    const nuevasFacturas = await procesarArchivoExcel(file);
+    console.log(`Procesadas ${nuevasFacturas.length} facturas`);
+
+    const duplicados = validarDuplicados(nuevasFacturas, facturas);
+
+    if (duplicados.length > 0) {
+      duplicadosTemp = duplicados;
+      nuevasFacturasTemp = nuevasFacturas;
+      mostrarModalDuplicados(duplicados);
+    } else {
+      facturas = [...facturas, ...nuevasFacturas];
+      await guardarFacturas();
+      await renderizarTabla();
+      actualizarKPIs();
+      actualizarFiltroClientes();
+      document.getElementById('ultima-importacion').textContent = new Date().toLocaleString('es-MX');
+    }
+  } catch (error) {
+    console.error('Error al importar:', error);
+    alert('Error al importar: ' + error.message);
+  }
+}
+
+function mostrarModalDuplicados(duplicados) {
+  const modal = document.getElementById('modal-duplicados');
+  document.getElementById('duplicados-count').textContent = duplicados.length;
+  const list = document.getElementById('duplicados-list');
+  list.innerHTML = duplicados.map(f => `
+    <div class="duplicado-item">
+      <strong>${f.numero_factura}</strong> - ${f.cliente} - $${f.total.toFixed(2)} - ${f.ticket_microsip}
+    </div>
+  `).join('');
+  modal.classList.remove('hidden');
+}
+
+function procesarDuplicados(accion) {
+  if (accion === 'actualizar') {
+    duplicadosTemp.forEach(d => {
+      const idx = facturas.findIndex(f => f.numero_factura === d.numero_factura && f.ticket_microsip === d.ticket_microsip);
+      if (idx !== -1) facturas[idx] = d;
+    });
+    const noDuplicadas = nuevasFacturasTemp.filter(f => !duplicadosTemp.find(d => d.numero_factura === f.numero_factura && d.ticket_microsip === f.ticket_microsip));
+    facturas = [...facturas, ...noDuplicadas];
+  } else if (accion === 'ignorar') {
+    const noDuplicadas = nuevasFacturasTemp.filter(f => !duplicadosTemp.find(d => d.numero_factura === f.numero_factura && d.ticket_microsip === f.ticket_microsip));
+    facturas = [...facturas, ...noDuplicadas];
+  }
+
+  guardarFacturas();
+  renderizarTabla();
+  actualizarKPIs();
+  actualizarFiltroClientes();
+  document.getElementById('modal-duplicados').classList.add('hidden');
+  document.getElementById('ultima-importacion').textContent = new Date().toLocaleString('es-MX');
+}
+
+async function cargarFacturas() {
+  const stored = localStorage.getItem('facturas');
+  if (stored) {
+    facturas = JSON.parse(stored);
+    await renderizarTabla();
+    actualizarKPIs();
+    actualizarFiltroClientes();
+  }
+}
+
+async function guardarFacturas() {
+  localStorage.setItem('facturas', JSON.stringify(facturas));
+}
+
+async function renderizarTabla(datos = null) {
+  const tbody = document.getElementById('table-body');
+  const count = document.getElementById('table-count');
+  const datosAMostrar = datos || facturas;
+
+  if (datosAMostrar.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:40px;color:#888">No hay facturas importadas.</td></tr>`;
+    count.textContent = 'Mostrando 0 de 0';
+    return;
+  }
+
+  tbody.innerHTML = datosAMostrar.map(f => `
+    <tr>
+      <td>${f.folio_fuera_de_linea ? `<span class="folio-fuera">${f.folio_fuera_de_linea}</span>` : '<span class="folio-pending">Por asignar</span>'}</td>
+      <td><span class="folio-sat">${f.numero_factura}</span></td>
+      <td class="cliente-name">${f.cliente}</td>
+      <td>${new Date(f.fecha_factura).toLocaleDateString('es-MX')}</td>
+      <td><span class="forma-pago">${f.forma_pago}</span></td>
+      <td><strong>$${f.total.toFixed(2)}</strong></td>
+      <td><span class="status-badge ${f.folio_fuera_de_linea ? 'status-facturado' : 'status-pendiente'}">${f.folio_fuera_de_linea ? 'Facturado' : 'Pendiente'}</span></td>
+      <td class="actions-cell">
+        <button class="btn-icon" onclick="verFactura('${f.numero_factura}')">Ver</button>
+        <button class="btn-icon" onclick="imprimirFactura('${f.numero_factura}')">Imprimir</button>
+      </td>
+    </tr>
+  `).join('');
+
+  count.textContent = `Mostrando ${datosAMostrar.length} de ${facturas.length}`;
+}
+
+function actualizarKPIs() {
+  const total = facturas.length;
+  const pendientes = facturas.filter(f => !f.folio_fuera_de_linea).length;
+  const asignados = facturas.filter(f => f.folio_fuera_de_linea).length;
+  const monto = facturas.reduce((sum, f) => sum + f.total, 0);
+
+  document.getElementById('kpi-importadas').textContent = total;
+  document.getElementById('kpi-pendientes').textContent = pendientes;
+  document.getElementById('kpi-asignados').textContent = asignados;
+  document.getElementById('kpi-monto').textContent = `$${monto.toFixed(2)}`;
+}
+
+function actualizarFiltroClientes() {
+  const select = document.getElementById('filter-cliente');
+  const clientes = [...new Set(facturas.map(f => f.cliente))].sort();
+  const valorActual = select.value;
+  select.innerHTML = '<option value="">Todos los clientes</option>';
+  clientes.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c;
+    opt.textContent = c;
+    select.appendChild(opt);
+  });
+  select.value = valorActual;
+}
+
+function aplicarFiltros() {
+  const fechaDesde = document.getElementById('filter-fecha-desde').value;
+  const fechaHasta = document.getElementById('filter-fecha-hasta').value;
+  const folioFuera = document.getElementById('filter-folio-fuera').value.toLowerCase();
+  const folioSAT = document.getElementById('filter-folio-sat').value.toLowerCase();
+  const cliente = document.getElementById('filter-cliente').value;
+  const formaPago = document.getElementById('filter-forma-pago').value;
+
+  const filtradas = facturas.filter(f => {
+    if (fechaDesde && new Date(f.fecha_factura) < new Date(fechaDesde)) return false;
+    if (fechaHasta && new Date(f.fecha_factura) > new Date(fechaHasta + 'T23:59:59')) return false;
+    if (folioFuera && f.folio_fuera_de_linea && !f.folio_fuera_de_linea.toLowerCase().includes(folioFuera)) return false;
+    if (folioSAT && !f.numero_factura.toLowerCase().includes(folioSAT)) return false;
+    if (cliente && f.cliente !== cliente) return false;
+    if (formaPago && f.forma_pago !== formaPago) return false;
+    return true;
+  });
+
+  renderizarTabla(filtradas);
+}
+
+function asignarFolios() {
+  const pendientes = facturas.filter(f => !f.folio_fuera_de_linea);
+  if (pendientes.length === 0) {
+    alert('No hay facturas pendientes de folio');
+    return;
+  }
+
+  if (!confirm(`Se asignaran folios a ${pendientes.length} facturas en orden cronologico. Continuar?`)) return;
+
+  pendientes.sort((a, b) => new Date(a.fecha_factura) - new Date(b.fecha_factura));
+
+  pendientes.forEach(f => {
+    f.folio_fuera_de_linea = `${serieActiva}${String(siguienteNumero).padStart(4, '0')}`;
+    siguienteNumero++;
+  });
+
+  localStorage.setItem(`serie_${serieActiva}_numero`, siguienteNumero);
+  document.getElementById('siguiente-folio').textContent = `${serieActiva}${String(siguienteNumero).padStart(4, '0')}`;
+
+  guardarFacturas();
+  renderizarTabla();
+  actualizarKPIs();
+  aplicarFiltros();
+
+  alert(`Folios asignados: ${pendientes.length} facturas`);
+}
+
+function cambiarSerie() {
+  const nuevaSerie = prompt('Ingresa la nueva serie (ej: FE, MR, AB):', serieActiva);
+  if (nuevaSerie && nuevaSerie.trim().length === 2) {
+    serieActiva = nuevaSerie.trim().toUpperCase();
+    const stored = localStorage.getItem(`serie_${serieActiva}_numero`);
+    siguienteNumero = stored ? parseInt(stored) : 1;
+    document.getElementById('serie-activa').textContent = serieActiva;
+    document.getElementById('siguiente-folio').textContent = `${serieActiva}${String(siguienteNumero).padStart(4, '0')}`;
+    alert(`Serie cambiada a ${serieActiva}. Siguiente folio: ${serieActiva}${String(siguienteNumero).padStart(4, '0')}`);
+  }
+}
+
+function exportarCSV() {
+  if (facturas.length === 0) {
+    alert('No hay facturas para exportar');
+    return;
+  }
+
+  const headers = ['Folio Fuera de Linea', 'Folio SAT', 'Cliente', 'Fecha', 'Forma Pago', 'Total', 'Estado'];
+  const rows = facturas.map(f => [
+    f.folio_fuera_de_linea || '',
+    f.numero_factura,
+    f.cliente,
+    new Date(f.fecha_factura).toLocaleDateString('es-MX'),
+    f.forma_pago,
+    f.total.toFixed(2),
+    f.folio_fuera_de_linea ? 'Facturado' : 'Pendiente'
+  ]);
+
+  const csv = [headers, ...rows].map(row => row.map(c => `"${c}"`).join(',')).join('\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `facturas_${new Date().toISOString().split('T')[0]}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportarPDF() {
+  alert('Exportacion a PDF en desarrollo');
+}
+
+window.verFactura = (numeroFactura) => {
+  const f = facturas.find(x => x.numero_factura === numeroFactura);
+  if (!f) return;
+  alert(`Factura: ${f.numero_factura}\nCliente: ${f.cliente}\nFolio Fuera de Linea: ${f.folio_fuera_de_linea || 'Pendiente'}\nTotal: $${f.total.toFixed(2)}\nProductos: ${f.productos.length}`);
+};
+
+window.imprimirFactura = (numeroFactura) => {
+  alert('Impresion de factura en desarrollo - Sprint 3');
+};

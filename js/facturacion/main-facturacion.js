@@ -61,6 +61,22 @@ function setupEventListeners() {
   document.getElementById('btn-exportar-pdf').addEventListener('click', exportarPDF);
   document.getElementById('btn-cambiar-serie').addEventListener('click', cambiarSerie);
 
+  // Botón quitar selección
+document.getElementById('btn-quitar-seleccion').addEventListener('click', quitarSeleccion);
+
+// Modal ver detalle
+document.getElementById('btn-cerrar-ver').addEventListener('click', () => {
+  document.getElementById('modal-ver-detalle').classList.add('hidden');
+});
+document.getElementById('btn-cerrar-ver-footer').addEventListener('click', () => {
+  document.getElementById('modal-ver-detalle').classList.add('hidden');
+});
+document.getElementById('btn-imprimir-desde-modal').addEventListener('click', () => {
+  const folioSat = document.getElementById('det-folio-sat').textContent;
+  document.getElementById('modal-ver-detalle').classList.add('hidden');
+  imprimirFactura(folioSat);
+});
+
   ['filter-fecha-desde', 'filter-fecha-hasta', 'filter-cliente', 'filter-forma-pago'].forEach(id => {
     document.getElementById(id).addEventListener('change', aplicarFiltros);
   });
@@ -256,6 +272,17 @@ function actualizarContadorSeleccionados() {
   document.getElementById('selected-count').textContent = `${count} seleccionado${count !== 1 ? 's' : ''}`;
 }
 
+function quitarSeleccion() {
+  ticketsSeleccionados.clear();
+  document.querySelectorAll('.ticket-checkbox').forEach(cb => {
+    cb.checked = false;
+    cb.closest('tr').classList.remove('selected');
+  });
+  const selectAll = document.getElementById('select-all');
+  if (selectAll) selectAll.checked = false;
+  actualizarContadorSeleccionados();
+}
+
 function actualizarTotales(datos) {
   const totalMonto = datos.reduce((sum, f) => sum + (f.total || 0), 0);
   document.getElementById('total-monto').textContent = formatMoneda(totalMonto);
@@ -403,8 +430,49 @@ function exportarPDF() {
 window.verFactura = (numeroFactura) => {
   const f = facturas.find(x => x.numero_factura === numeroFactura);
   if (!f) return;
-  alert(`Factura: ${f.numero_factura}\nCliente: ${f.cliente}\nFolio Fuera de Linea: ${f.folio_fuera_de_linea || 'Pendiente'}\nTotal: ${formatMoneda(f.total)}\nProductos: ${f.productos.length}`);
+
+  document.getElementById('det-folio-sat').textContent = f.numero_factura;
+  document.getElementById('det-folio-fuera').textContent = f.folio_fuera_de_linea || 'Por asignar';
+  document.getElementById('det-cliente').textContent = f.cliente;
+  document.getElementById('det-fecha').textContent = new Date(f.fecha_factura).toLocaleDateString('es-MX');
+  document.getElementById('det-cajero').textContent = f.cajero || '—';
+  document.getElementById('det-forma-pago').textContent = f.forma_pago || '—';
+  document.getElementById('det-ticket-microsip').textContent = f.ticket_microsip || '—';
+  document.getElementById('det-kilos').textContent = f.kilos_totales ? `${f.kilos_totales.toFixed(2)} KG` : '—';
+  document.getElementById('det-total').textContent = formatMoneda(f.total);
+
+  const tbody = document.getElementById('det-productos-body');
+  tbody.innerHTML = '';
+
+  if (f.productos && f.productos.length > 0) {
+    f.productos.forEach(p => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${p.nombre}</td>
+        <td>${p.cantidad.toFixed(4)} ${p.cantidad >= 1 && esProductoEnKilos(p.nombre) ? 'KG' : 'PZA'}</td>
+        <td>${formatMoneda(p.precio)}</td>
+        <td><strong>${formatMoneda(p.importe || p.subtotal)}</strong></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  } else {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#888;padding:20px">Sin productos</td></tr>';
+  }
+
+  document.getElementById('modal-ver-detalle').classList.remove('hidden');
 };
+
+function esProductoEnKilos(nombre) {
+  if (!nombre) return false;
+  const nombreUpper = nombre.toUpperCase();
+  const productosEnKilos = [
+    'PECHUGA', 'MUSLO', 'PIERNA', 'ALA', 'POLLO', 'RTC',
+    'BONELESS', 'PULPA', 'HIGADO', 'MOLLEJA', 'GALLINA',
+    'PASTOR', 'LONGANIZA', 'SALMON', 'ATUN', 'CAMARON',
+    'PAPA', 'HUEVO', 'ADEREZO', 'QUESO', 'TILAPIA'
+  ];
+  return productosEnKilos.some(p => nombreUpper.includes(p));
+}
 
 window.imprimirFactura = (numeroFactura) => {
   alert('Impresion de ticket en desarrollo - Sprint 3');

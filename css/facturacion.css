@@ -531,15 +531,19 @@ tbody tr.selected {
 }
 /* Botón quitar selección */
 .btn-clear-selection {
-  background: transparent;
-  color: #c62828;
-  border: 1px solid #c62828;
+  background: #c62828;
+  color: white;
+  border: none;
   padding: 4px 12px;
   border-radius: 12px;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background 0.2s;
+}
+
+.btn-clear-selection:hover {
+  background: #a02020;
 }
 
 .btn-clear-selection:hover {

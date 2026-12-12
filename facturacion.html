@@ -100,6 +100,7 @@
     <h3>Tickets Importados</h3>
     <div class="header-actions">
       <span class="selected-count" id="selected-count">0 seleccionados</span>
+<button class="btn-clear-selection" id="btn-quitar-seleccion">Quitar selección</button>
       <span class="count" id="table-count">Mostrando 0 de 0</span>
     </div>
   </div>
@@ -194,5 +195,73 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script type="module" src="js/facturacion/main-facturacion.js"></script>
+  <!-- MODAL: Ver detalle de ticket -->
+<div id="modal-ver-detalle" class="modal hidden">
+  <div class="modal-content modal-detalle">
+    <div class="modal-header">
+      <h3>Detalle del Ticket</h3>
+      <button class="modal-close" id="btn-cerrar-ver">X</button>
+    </div>
+    <div class="modal-body modal-detalle-body">
+      <div class="detalle-grid">
+        <div class="detalle-item">
+          <span class="detalle-label">Folio SAT</span>
+          <span class="detalle-value folio-sat" id="det-folio-sat">—</span>
+        </div>
+        <div class="detalle-item">
+          <span class="detalle-label">Folio Fuera de Línea</span>
+          <span class="detalle-value" id="det-folio-fuera">—</span>
+        </div>
+        <div class="detalle-item">
+          <span class="detalle-label">Cliente</span>
+          <span class="detalle-value" id="det-cliente">—</span>
+        </div>
+        <div class="detalle-item">
+          <span class="detalle-label">Fecha Factura</span>
+          <span class="detalle-value" id="det-fecha">—</span>
+        </div>
+        <div class="detalle-item">
+          <span class="detalle-label">Cajero</span>
+          <span class="detalle-value" id="det-cajero">—</span>
+        </div>
+        <div class="detalle-item">
+          <span class="detalle-label">Forma de Pago</span>
+          <span class="detalle-value" id="det-forma-pago">—</span>
+        </div>
+        <div class="detalle-item">
+          <span class="detalle-label">Ticket Microsip</span>
+          <span class="detalle-value" id="det-ticket-microsip">—</span>
+        </div>
+        <div class="detalle-item">
+          <span class="detalle-label">Kilos Totales</span>
+          <span class="detalle-value" id="det-kilos">—</span>
+        </div>
+      </div>
+
+      <div class="detalle-total-bar">
+        <span class="detalle-total-label">TOTAL</span>
+        <span class="detalle-total-value" id="det-total">$0.00</span>
+      </div>
+
+      <h4 class="productos-title">Productos</h4>
+      <table class="tabla-productos">
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>Cantidad</th>
+            <th>Precio</th>
+            <th>Importe</th>
+          </tr>
+        </thead>
+        <tbody id="det-productos-body">
+        </tbody>
+      </table>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-primary" id="btn-imprimir-desde-modal">Imprimir</button>
+      <button class="btn-outline" id="btn-cerrar-ver-footer">Cerrar</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>

@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Facturacion - Grupo SIBRU</title>
+  <title>Tickets - Grupo SIBRU</title>
   <link rel="stylesheet" href="css/facturacion.css">
 </head>
 <body>
   <header class="main-header">
     <div class="header-left">
       <div class="header-logo">SIBRU</div>
-      <h1>Modulo de Facturacion <span>| Fuera de Linea</span></h1>
+      <h1>Modulo de Tickets <span>| Fuera de Linea</span></h1>
     </div>
     <div class="header-right">
       <span class="user-badge">admin@gruposibru.com</span>
@@ -20,7 +20,7 @@
 
   <nav class="nav-tabs">
     <div class="nav-tab active" data-tab="importacion">Importacion</div>
-    <div class="nav-tab" data-tab="facturas">Facturas</div>
+    <div class="nav-tab" data-tab="tickets">Tickets</div>
     <div class="nav-tab" data-tab="asignacion">Asignacion de Folios</div>
     <div class="nav-tab" data-tab="reportes">Reportes</div>
     <div class="nav-tab" data-tab="configuracion">Configuracion</div>
@@ -31,7 +31,7 @@
       <div class="kpi-grid">
         <div class="kpi-card">
           <div class="kpi-value" id="kpi-importadas">0</div>
-          <div class="kpi-label">Facturas Importadas</div>
+          <div class="kpi-label">Tickets Importados</div>
         </div>
         <div class="kpi-card orange">
           <div class="kpi-value" id="kpi-pendientes">0</div>
@@ -43,7 +43,7 @@
         </div>
         <div class="kpi-card purple">
           <div class="kpi-value" id="kpi-monto">$0.00</div>
-          <div class="kpi-label">Monto Total Facturado</div>
+          <div class="kpi-label">Monto Total</div>
         </div>
       </div>
 
@@ -97,7 +97,7 @@
 
       <div class="table-container">
         <div class="table-header">
-          <h3>Facturas Importadas</h3>
+          <h3>Tickets Importados</h3>
           <span class="count" id="table-count">Mostrando 0 de 0</span>
         </div>
         <table>
@@ -116,10 +116,17 @@
           <tbody id="table-body">
             <tr>
               <td colspan="8" style="text-align:center;padding:40px;color:#888">
-                No hay facturas importadas. Haz clic en "Importar desde Excel" para comenzar.
+                No hay tickets importados. Haz clic en "Importar desde Excel" para comenzar.
               </td>
             </tr>
           </tbody>
+          <tfoot id="table-footer">
+            <tr class="totals-row">
+              <td colspan="5"><strong>TOTALES</strong></td>
+              <td><strong id="total-monto">$0.00</strong></td>
+              <td colspan="2"><strong id="total-count">0 tickets</strong></td>
+            </tr>
+          </tfoot>
         </table>
       </div>
 
@@ -139,8 +146,8 @@
       </div>
     </div>
 
-    <div id="tab-facturas" class="tab-content">
-      <h2>Vista Detallada de Facturas</h2>
+    <div id="tab-tickets" class="tab-content">
+      <h2>Vista Detallada de Tickets</h2>
       <p>Contenido en desarrollo...</p>
     </div>
 
@@ -163,11 +170,11 @@
   <div id="modal-duplicados" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
-        <h3>Facturas Duplicadas Detectadas</h3>
+        <h3>Tickets Duplicados Detectados</h3>
         <button class="modal-close" id="btn-cerrar-duplicados">X</button>
       </div>
       <div class="modal-body">
-        <p>Se encontraron <strong id="duplicados-count">0</strong> facturas que ya existen en el sistema.</p>
+        <p>Se encontraron <strong id="duplicados-count">0</strong> tickets que ya existen en el sistema.</p>
         <div id="duplicados-list"></div>
         <div class="modal-actions">
           <button class="btn-primary" id="btn-actualizar">Actualizar</button>

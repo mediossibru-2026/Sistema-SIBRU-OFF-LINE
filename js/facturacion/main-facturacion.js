@@ -1,6 +1,9 @@
 // js/facturacion/main-facturacion.js
 import { procesarArchivoExcel } from './importador.js';
 import { validarDuplicados } from './validador.js';
+import { procesarArchivoExcel } from './importador.js';
+import { validarDuplicados } from './validador.js';
+import { imprimirTicketIndividual, imprimirLote } from './impresor.js';
 
 console.log('Modulo de Tickets iniciado');
 
@@ -763,6 +766,12 @@ function esProductoEnKilos(nombre) {
   return productosEnKilos.some(p => nombreUpper.includes(p));
 }
 
-window.imprimirFactura = (numeroFactura) => {
-  alert('Impresion de ticket en desarrollo - Sprint 3');
+window.imprimirFactura = async (numeroFactura) => {
+  const f = facturas.find(x => x.numero_factura === numeroFactura);
+  if (!f) return;
+  if (!f.folio_fuera_de_linea) {
+    alert('Este ticket no tiene folio asignado. Asigna folios antes de imprimir.');
+    return;
+  }
+  await imprimirTicketIndividual(f);
 };

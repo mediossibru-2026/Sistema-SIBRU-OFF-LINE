@@ -1,6 +1,5 @@
 // js/facturacion/importador.js
 
-// Mapeo flexible de columnas: acepta variaciones con espacios, mayúsculas, etc.
 const COLUMN_ALIASES = {
   fecha: ['fecha', 'fecha factura', 'fechafactura', 'date'],
   factura: ['factura', 'folio', 'numero factura', 'factura sat', 'numero_de_factura'],
@@ -12,22 +11,20 @@ const COLUMN_ALIASES = {
   iva: ['iva', 'impuesto'],
   total: ['total', 'importe total', 'total factura'],
   cajero: ['cajero', 'vendedor', 'atencion'],
-  forma_pago: ['forma de pago', 'forma de pago', 'formadepago', 'forma pago', 'metodo de pago', 'pago'],
+  forma_pago: ['forma de pago', 'formadepago', 'forma pago', 'metodo de pago', 'pago'],
   ticket_microsip: ['ticket microsip', 'ticket', 'folio microsip', 'ticket micro sip', 'ticketmicrosip']
 };
 
-// Normaliza un string para comparacion: sin espacios extra, minusculas, sin acentos
 function normalize(str) {
   if (str === null || str === undefined) return '';
   return String(str)
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')  // quitar acentos
-    .replace(/\s+/g, ' ')              // colapsar espacios multiples
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
-// Busca el indice de columna que coincida con alguna variante
 function findColumnIndex(headers, targetKey) {
   const aliases = COLUMN_ALIASES[targetKey];
   if (!aliases) return -1;
@@ -39,7 +36,6 @@ function findColumnIndex(headers, targetKey) {
     }
   }
 
-  // Segundo intento: busqueda parcial (el header contiene el alias)
   for (let i = 0; i < headers.length; i++) {
     const normalizedHeader = normalize(headers[i]);
     if (normalizedHeader && aliases.some(alias => normalizedHeader.includes(normalize(alias)))) {
@@ -61,7 +57,6 @@ export async function procesarArchivoExcel(file) {
 
         console.log(`Hojas encontradas: ${workbook.SheetNames.join(', ')}`);
 
-        // Buscar la hoja correcta: la que tenga columna "Cliente" y "Factura"
         let bestSheet = null;
         let bestScore = 0;
 
@@ -71,7 +66,6 @@ export async function procesarArchivoExcel(file) {
 
           if (rows.length === 0) continue;
 
-          // Buscar fila de encabezados en las primeras 5 filas
           let headerRow = null;
           let headerRowIndex = -1;
 
@@ -90,13 +84,11 @@ export async function procesarArchivoExcel(file) {
 
           if (!headerRow) continue;
 
-          // Contar cuantas columnas requeridas encuentra
           let score = 0;
           Object.keys(COLUMN_ALIASES).forEach(key => {
             if (findColumnIndex(headerRow, key) !== -1) score++;
           });
 
-          // Bonus si tiene columna Cliente (estructura nueva)
           if (findColumnIndex(headerRow, 'cliente') !== -1) score += 10;
 
           console.log(`Hoja "${sheetName}": score ${score}, encabezados en fila ${headerRowIndex + 1}`);
@@ -108,13 +100,12 @@ export async function procesarArchivoExcel(file) {
         }
 
         if (!bestSheet) {
-          reject(new Error('No se encontro una hoja con encabezados validos. Verifica que el archivo tenga columnas: Fecha, Factura, Cliente, Producto, Cantidad, Precio, Subtotal, Total, Cajero, Forma de pago, Ticket Microsip'));
+          reject(new Error('No se encontro una hoja con encabezados validos'));
           return;
         }
 
         console.log(`Usando hoja: "${bestSheet.name}" (score: ${bestScore})`);
 
-        // Mapear indices de columnas requeridas
         const columnMap = {};
         const missingColumns = [];
         const requiredColumns = ['fecha', 'factura', 'cliente', 'producto', 'cantidad', 'precio', 'subtotal', 'total', 'cajero', 'forma_pago', 'ticket_microsip'];
@@ -128,7 +119,6 @@ export async function procesarArchivoExcel(file) {
           }
         });
 
-        // IVA es opcional
         const ivaIdx = findColumnIndex(bestSheet.headerRow, 'iva');
         if (ivaIdx !== -1) columnMap.iva = ivaIdx;
 
@@ -139,23 +129,12 @@ export async function procesarArchivoExcel(file) {
 
         console.log('Mapeo de columnas:', columnMap);
 
-        // Procesar filas de datos (despues de la fila de encabezados)
         const dataRows = [];
         for (let i = bestSheet.headerRowIndex + 1; i < bestSheet.rows.length; i++) {
           const row = bestSheet.rows[i];
 
-          // Saltar filas vacias
           if (!row || row.every(c => String(c).trim() === '')) continue;
 
-          // Saltar filas que sean sub-encabezados (ej: "Sergio" en primera columna)
-          const firstCell = normalize(row[0]);
-          if (firstCell && !firstCell.match(/^\d{2}\/\d{3}\/\d{4}$/) && !firstCell.match(/^\d{2}\/\d{2}\/\d{4}$/)) {
-            // Verificar si es una fecha valida o un sub-encabezado
-            const fechaCell = row[columnMap.fecha];
-            if (!fechaCell || String(fechaCell).trim() === '') continue;
-          }
-
-          // Saltar filas donde la columna Fecha este vacia
           if (!row[columnMap.fecha] || String(row[columnMap.fecha]).trim() === '') continue;
 
           dataRows.push(row);
@@ -168,7 +147,6 @@ export async function procesarArchivoExcel(file) {
           return;
         }
 
-        // Convertir a objetos con claves normalizadas
         const jsonData = dataRows.map(row => {
           const obj = {};
           Object.keys(columnMap).forEach(key => {
@@ -209,7 +187,7 @@ function agruparPorFactura(rows) {
       grupos[key] = {
         numero_factura: factura,
         ticket_microsip: ticket,
-        cliente: String(row.cliente || 'Público en general').trim(),
+        cliente: String(row.cliente || 'Publico en general').trim(),
         fecha_factura: parsearFecha(row.fecha),
         cajero: String(row.cajero || '').trim(),
         productos: [],
@@ -267,7 +245,6 @@ function agruparPorFactura(rows) {
   });
 }
 
-// Parsea numeros con formato mexicano: "1,320.00" o "1.320,00" o "1320.00"
 function parsearNumero(valor) {
   if (valor === null || valor === undefined || valor === '') return 0;
   if (typeof valor === 'number') return valor;
@@ -275,23 +252,17 @@ function parsearNumero(valor) {
   let str = String(valor).trim();
   if (!str) return 0;
 
-  // Quitar simbolo de pesos
   str = str.replace(/\$/g, '');
 
-  // Detectar formato: si tiene coma y punto, el ultimo es decimal
   if (str.includes(',') && str.includes('.')) {
     const lastComma = str.lastIndexOf(',');
     const lastDot = str.lastIndexOf('.');
     if (lastComma > lastDot) {
-      // Formato europeo: 1.320,00
       str = str.replace(/\./g, '').replace(',', '.');
     } else {
-      // Formato mexicano: 1,320.00
       str = str.replace(/,/g, '');
     }
   } else if (str.includes(',')) {
-    // Solo coma: podria ser decimal (39,07) o miles (1,320)
-    // Si hay mas de un digito despues de la coma, es miles
     const parts = str.split(',');
     if (parts[1] && parts[1].length === 3 && parts.length === 2) {
       str = str.replace(/,/g, '');

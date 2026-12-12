@@ -2,7 +2,7 @@
 // Construye el ticket en formato exacto de 80mm (32 caracteres por línea)
 
 const ANCHO = 32;
-const LOGO_URL = 'https://mediossibru-2026.github.io/Sistema-SIBRU-OFF-LINE/assets/logo.png';
+const LOGO_URL = 'https://res.cloudinary.com/sdhnyr5e/image/upload/v1793814011/Retrato_Google_con_Sonrisa.png';
 const URL_FACTURACION = 'https://gruposibru.facturadorenlinea.com/';
 
 export function construirTicket(ticket) {

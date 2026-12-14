@@ -42,9 +42,52 @@ function ticketId(t) {
   return `${t.numero_factura}_${t.ticket_microsip}`;
 }
 
-export async function obtenerTickets() {
-  const snap = await getDocs(collection(getDb(), TICKETS));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+const CACHE_KEY = 'facturacion_cache_tickets';
+const CACHE_TS_KEY = 'facturacion_cache_ts';
+
+export async function obtenerTickets(forzar = false) {
+  const base = getDb();
+
+  // Leer del caché si existe y no se fuerza refresh
+  if (!forzar) {
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          console.log(`Cache: ${parsed.length} tickets cargados desde localStorage`);
+          return parsed;
+        }
+      } catch (e) {
+        console.warn('Cache corrupto, refrescando de Firestore');
+      }
+    }
+  }
+
+  // Fetch real desde Firestore
+  const snap = await getDocs(collection(base, TICKETS));
+  const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+  // Guardar en caché
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+    localStorage.setItem(CACHE_TS_KEY, new Date().toISOString());
+    console.log(`Cache: ${data.length} tickets guardados`);
+  } catch (e) {
+    console.warn('No se pudo guardar el cache (localStorage lleno)');
+  }
+
+  return data;
+}
+
+export function invalidarCache() {
+  localStorage.removeItem(CACHE_KEY);
+  localStorage.removeItem(CACHE_TS_KEY);
+  console.log('Cache invalidado');
+}
+
+export function obtenerTimestampCache() {
+  return localStorage.getItem(CACHE_TS_KEY) || null;
 }
 
 export async function guardarTicketsLote(tickets, onProgress) {

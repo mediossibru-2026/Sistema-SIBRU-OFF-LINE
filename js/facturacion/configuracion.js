@@ -66,21 +66,47 @@ function renderizarSeries() {
 function renderizarClientes(facturas) {
   const tbody = document.getElementById('clientes-body');
   if (!tbody) return;
+
   const mapa = {};
   facturas.forEach(f => {
     const c = f.cliente || 'Sin cliente';
-    if (!mapa[c]) mapa[c] = { count:0, monto:0 };
-    mapa[c].count++; mapa[c].monto += f.total||0;
+    if (!mapa[c]) mapa[c] = { count: 0, monto: 0 };
+    mapa[c].count++;
+    mapa[c].monto += f.total || 0;
   });
-  const lista = Object.entries(mapa).sort((a,b)=>b[1].monto-a[1].monto);
-  tbody.innerHTML = lista.map(([c,d]) => `<tr><td>${c}</td><td class="num">${d.count}</td><td class="num">${fmt(d.monto)}</td></tr>`).join('')
+
+  // Guardar lista completa en variable global para el buscador
+  const listaCompleta = Object.entries(mapa).sort((a, b) => b[1].monto - a[1].monto);
+  window._clientesLista = listaCompleta;
+
+  // Mostrar solo los primeros 10
+  const mostrar = listaCompleta.slice(0, 10);
+  const total = listaCompleta.length;
+
+  tbody.innerHTML = mostrar.map(([c, d]) => `<tr><td>${c}</td><td class="num">${d.count}</td><td class="num">${fmt(d.monto)}</td></tr>`).join('')
     || '<tr><td colspan="3" style="text-align:center;color:#888;padding:20px">Sin clientes</td></tr>';
-  const buscador = document.getElementById('cfg-buscar-cliente');
-  if (buscador) buscador.oninput = (e) => {
-    const q = e.target.value.toLowerCase();
-    tbody.querySelectorAll('tr').forEach(tr => { tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none'; });
-  };
+
+  // Nota al pie si hay más de 10
+  if (total > 10) {
+    const nota = document.getElementById('clientes-nota');
+    if (nota) nota.textContent = `Mostrando 10 de ${total} clientes. Usa el buscador para encontrar otros.`;
+  }
 }
+  const buscador = document.getElementById('cfg-buscar-cliente');
+  if (buscador) {
+    buscador.oninput = (e) => {
+      const q = e.target.value.toLowerCase().trim();
+      const lista = window._clientesLista || [];
+      const filtrados = q ? lista.filter(([c]) => c.toLowerCase().includes(q)) : lista.slice(0, 10);
+      tbody.innerHTML = filtrados.map(([c, d]) => `<tr><td>${c}</td><td class="num">${d.count}</td><td class="num">${fmt(d.monto)}</td></tr>`).join('')
+        || '<tr><td colspan="3" style="text-align:center;color:#888;padding:20px">Sin resultados</td></tr>';
+      const nota = document.getElementById('clientes-nota');
+      if (nota) {
+        if (q) nota.textContent = `${filtrados.length} cliente(s) encontrado(s)`;
+        else nota.textContent = `Mostrando 10 de ${lista.length} clientes. Usa el buscador para encontrar otros.`;
+      }
+    };
+  }
 
 async function renderizarAuditoria() {
   const cont = document.getElementById('auditoria-body');

@@ -164,10 +164,95 @@
       <p>Contenido en desarrollo...</p>
     </div>
 
-    <div id="tab-reportes" class="tab-content">
-      <h2>Reportes</h2>
-      <p>Contenido en desarrollo...</p>
-    </div>
+<div id="tab-reportes" class="tab-content">
+  <div class="reportes-layout">
+    <!-- Panel de selección de reporte -->
+    <aside class="reportes-sidebar">
+      <h3>Seleccionar Reporte</h3>
+      <div class="reporte-selector">
+        <button class="reporte-btn active" data-reporte="forma-pago">Totales por Forma de Pago</button>
+        <button class="reporte-btn" data-reporte="cliente">Totales por Cliente</button>
+        <button class="reporte-btn" data-reporte="factura-sat">Totales por Factura SAT</button>
+        <button class="reporte-btn" data-reporte="detalle">Tickets Detallados</button>
+      </div>
+
+      <h3>Filtros</h3>
+      <div class="filtro-group">
+        <label>Mes rápido</label>
+        <select id="rep-mes">
+          <option value="">Todos los meses</option>
+          <option value="2">Febrero 2026</option>
+          <option value="3">Marzo 2026</option>
+          <option value="4">Abril 2026</option>
+          <option value="5">Mayo 2026</option>
+          <option value="6">Junio 2026</option>
+          <option value="7">Julio 2026</option>
+          <option value="8">Agosto 2026</option>
+          <option value="9">Septiembre 2026</option>
+          <option value="10">Octubre 2026</option>
+          <option value="11">Noviembre 2026</option>
+          <option value="12">Diciembre 2026</option>
+        </select>
+      </div>
+      <div class="filtro-group">
+        <label>Fecha Desde</label>
+        <input type="date" id="rep-fecha-desde">
+      </div>
+      <div class="filtro-group">
+        <label>Fecha Hasta</label>
+        <input type="date" id="rep-fecha-hasta">
+      </div>
+      <div class="filtro-group">
+        <label>Cliente</label>
+        <select id="rep-cliente">
+          <option value="">Todos</option>
+        </select>
+      </div>
+      <div class="filtro-group">
+        <label>Forma de Pago</label>
+        <select id="rep-forma-pago">
+          <option value="">Todas</option>
+          <option value="Efectivo">Efectivo</option>
+          <option value="Transferencia">Transferencia</option>
+          <option value="Crédito">Crédito</option>
+          <option value="TD">TD</option>
+          <option value="TC">TC</option>
+        </select>
+      </div>
+      <div class="filtro-group">
+        <label>Estado</label>
+        <select id="rep-estado">
+          <option value="">Todos</option>
+          <option value="facturado">Facturados</option>
+          <option value="pendiente">Pendientes</option>
+        </select>
+      </div>
+      <div class="filtro-group">
+        <label>Folio SAT</label>
+        <input type="text" id="rep-folio-sat" placeholder="Ej: FM6662">
+      </div>
+
+      <button class="btn-primary btn-generar-reporte" id="btn-generar-reporte">Generar Reporte</button>
+      <button class="btn-outline btn-limpiar-rep" id="btn-limpiar-rep">Limpiar Filtros</button>
+    </aside>
+
+    <!-- Área de resultado -->
+    <section class="reportes-main">
+      <div class="reporte-header">
+        <h2 id="reporte-titulo">Totales por Forma de Pago</h2>
+        <div class="reporte-acciones">
+          <button class="btn-outline" id="btn-exp-csv">Exportar CSV</button>
+          <button class="btn-outline" id="btn-exp-pdf">Exportar PDF</button>
+        </div>
+      </div>
+      <div id="reporte-contenido" class="reporte-contenido">
+        <div class="reporte-vacio">
+          Selecciona un reporte y haz clic en "Generar Reporte"
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
 
     <div id="tab-configuracion" class="tab-content">
       <h2>Configuracion</h2>

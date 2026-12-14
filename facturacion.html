@@ -281,8 +281,18 @@
         </div>
 
         <div class="config-card full">
+          <h3>Respaldo y Restauracion</h3>
+          <p class="config-desc">Exporta todos los datos a un archivo JSON o restaura desde uno existente. Recomendado antes de cualquier borrado masivo.</p>
+          <div class="config-acciones">
+            <button class="btn-primary" id="btn-exportar-json">Exportar Respaldo JSON</button>
+            <button class="btn-outline" id="btn-importar-json">Restaurar desde JSON</button>
+            <input type="file" id="file-json" accept=".json" style="display:none">
+          </div>
+        </div>
+
+        <div class="config-card full">
           <h3>Gestion de Datos en Firestore</h3>
-          <p class="config-desc">Los datos se almacenan en la nube (Firestore). No se requieren respaldos JSON. Usa estas acciones con precaucion.</p>
+          <p class="config-desc">Acciones destructivas. Usa el respaldo JSON antes de ejecutarlas.</p>
           <div class="config-acciones">
             <button class="btn-outline" id="btn-limpiar-auditoria">Borrar Auditoria</button>
             <button class="btn-danger" id="btn-limpiar-todo">Borrar Todo (Tickets + Auditoria + Series)</button>

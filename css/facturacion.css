@@ -1406,3 +1406,64 @@ tbody tr.selected {
   font-size: 12px;
   margin-top: 4px;
 }
+/* Controles de tabla (toggle + paginación) */
+.table-controls {
+  background: white;
+  padding: 12px 20px;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.toggle-foliados {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #555;
+  cursor: pointer;
+}
+
+.toggle-foliados input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #2e7d32;
+  cursor: pointer;
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.btn-pagination {
+  background: #2e7d32;
+  color: white;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.btn-pagination:disabled {
+  background: #bdbdbd;
+  cursor: not-allowed;
+}
+
+.btn-pagination:not(:disabled):hover {
+  background: #1b5e20;
+}
+
+.pagination-info {
+  font-size: 13px;
+  color: #555;
+  font-weight: 500;
+}

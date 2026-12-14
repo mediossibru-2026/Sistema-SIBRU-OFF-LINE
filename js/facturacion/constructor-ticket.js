@@ -5,6 +5,12 @@ const ANCHO = 32;
 const LOGO_URL = 'https://res.cloudinary.com/sdhnyr5e/image/upload/v1793814011/Retrato_Google_con_Sonrisa.png';
 const URL_FACTURACION = 'https://gruposibru.facturadorenlinea.com/';
 
+// Formato de número con separador de miles: 10075.5 -> "10,075.50"
+function fmt(n) {
+  const num = Number(n) || 0;
+  return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 export function construirTicket(ticket) {
   const lineas = [];
 
@@ -21,9 +27,8 @@ export function construirTicket(ticket) {
   // Fecha y folio
   const fecha = new Date(ticket.fecha_factura);
   const fechaStr = `${String(fecha.getDate()).padStart(2,'0')}/${String(fecha.getMonth()+1).padStart(2,'0')}/${fecha.getFullYear()}`;
-  const horaStr = '00:00';
   const folio = ticket.folio_fuera_de_linea || 'SIN_FOLIO';
-  lineas.push({ tipo: 'left', texto: `Fecha:${fechaStr} ${horaStr} Folio:${folio}` });
+  lineas.push({ tipo: 'left', texto: `Fecha:${fechaStr} Folio:${folio}` });
   lineas.push({ tipo: 'left', texto: `Factura SAT: ${ticket.numero_factura}` });
 
   // Separador
@@ -33,24 +38,24 @@ export function construirTicket(ticket) {
   const caja = ticket.caja || 'CAJA01';
   const cajero = ticket.cajero || '—';
   const cliente = (ticket.cliente || 'Público en general').toUpperCase();
-  lineas.push({ tipo: 'left', texto: padRight(`Caja: ${caja}`, 16) + padLeft(`Cajero:`, 16) });
+  lineas.push({ tipo: 'left', texto: padRight(`Caja: ${caja}`, 16) + padRight(`Cajero: ${cajero}`, 16) });
   lineas.push({ tipo: 'left', texto: `Cliente: ${cliente}` });
 
   // Separador
   lineas.push({ tipo: 'separator' });
 
-  // Encabezados de productos
-  lineas.push({ tipo: 'left', texto: padRight('CANT.', 8) + padRight('DESCRIP.', 12) + padRight('PRECIO', 6) + padLeft('IMPORTE', 6) });
+  // Encabezados de productos: 7 + 11 + 7 + 7 = 32
+  lineas.push({ tipo: 'left', texto: padRight('CANT.', 7) + padRight('DESCRIP.', 11) + padRight('PRECIO', 7) + padLeft('IMPORTE', 7) });
 
   // Productos en 2 líneas cada uno
   ticket.productos.forEach(p => {
-    const nombre = truncar(p.nombre, 20);
-    const importe = p.subtotal.toFixed(2);
+    const nombre = truncar(p.nombre, 18);
+    const importe = fmt(p.subtotal);
     const cantidad = p.cantidad.toFixed(4);
-    const precio = p.precio.toFixed(2);
+    const precio = fmt(p.precio);
 
     // Línea 1: nombre + importe
-    lineas.push({ tipo: 'left', texto: padRight(nombre, 20) + padLeft(importe, 12) });
+    lineas.push({ tipo: 'left', texto: padRight(nombre, 18) + padLeft(importe, 14) });
     // Línea 2: cantidad + precio
     lineas.push({ tipo: 'left', texto: '  ' + padRight(cantidad, 14) + padLeft(precio, 16) });
   });
@@ -58,22 +63,21 @@ export function construirTicket(ticket) {
   // Kilos totales (solo si aplica)
   if (ticket.kilos_totales && ticket.kilos_totales > 0) {
     lineas.push({ tipo: 'left', texto: '' });
-    lineas.push({ tipo: 'bold', texto: padRight('KILOS TOTALES:', 20) + padLeft(ticket.kilos_totales.toFixed(2), 12) });
+    lineas.push({ tipo: 'bold', texto: padRight('KILOS TOTALES:', 20) + padLeft(fmt(ticket.kilos_totales), 12) });
   }
 
   // Separador
   lineas.push({ tipo: 'separator' });
 
   // Total
-  lineas.push({ tipo: 'left', texto: padLeft('TOTAL', 20) + padLeft('$' + ticket.total.toFixed(2), 12) });
+  lineas.push({ tipo: 'left', texto: padLeft('TOTAL', 20) + padLeft('$' + fmt(ticket.total), 12) });
 
   // Formas de pago
   lineas.push({ tipo: 'center', texto: '--FORMA DE COBRO--' });
 
-  // Agrupar productos por forma de pago
   const formasPago = agruparPorFormaPago(ticket);
   Object.entries(formasPago).forEach(([fp, monto]) => {
-    lineas.push({ tipo: 'left', texto: padRight(fp, 16) + padLeft(monto.toFixed(2), 16) });
+    lineas.push({ tipo: 'left', texto: padRight(fp, 16) + padLeft(fmt(monto), 16) });
   });
 
   // QR

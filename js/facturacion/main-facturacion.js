@@ -78,12 +78,18 @@ async function cargarConfiguracion() {
 }
 
 function setupEventListeners() {
+  // Helper para evitar errores si un elemento no existe
+  function on(id, event, fn) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener(event, fn);
+    else console.warn(`⚠️ Elemento no encontrado: ${id}`);
+  }
+
   document.querySelectorAll('.nav-tab').forEach(tab => {
     tab.addEventListener('click', () => switchTab(tab.dataset.tab));
   });
 
-  document.getElementById('btn-importar').addEventListener('click',
-    () => document.getElementById('file-import').click());
+  on('btn-importar', 'click', () => document.getElementById('file-import').click());
 
   document.getElementById('file-import').addEventListener('change', async (e) => {
     const file = e.target.files[0];
@@ -91,15 +97,15 @@ function setupEventListeners() {
     e.target.value = '';
   });
 
-  document.getElementById('btn-asignar-folios').addEventListener('click', asignarFolios);
-  document.getElementById('btn-exportar-csv').addEventListener('click', exportarCSV);
-  document.getElementById('btn-exportar-pdf').addEventListener('click', exportarPDF);
-  document.getElementById('btn-cambiar-serie').addEventListener('click', cambiarSerie);
+  on('btn-asignar-folios', 'click', asignarFolios);
+  on('btn-exportar-csv', 'click', exportarCSV);
+  on('btn-exportar-pdf', 'click', exportarPDF);
+  on('btn-cambiar-serie', 'click', cambiarSerie);
 
   ['filter-fecha-desde','filter-fecha-hasta','filter-cliente','filter-forma-pago'].forEach(id =>
-    document.getElementById(id).addEventListener('change', () => { paginaActual = 1; aplicarFiltros(); }));
+    on(id, 'change', () => { paginaActual = 1; aplicarFiltros(); }));
   ['filter-folio-fuera','filter-folio-sat'].forEach(id =>
-    document.getElementById(id).addEventListener('input', () => { paginaActual = 1; aplicarFiltros(); }));
+    on(id, 'input', () => { paginaActual = 1; aplicarFiltros(); }));
 
   const btnLimpiar = document.createElement('button');
   btnLimpiar.className = 'btn-limpiar';
@@ -113,9 +119,9 @@ function setupEventListeners() {
   btnImprimirLote.addEventListener('click', imprimirSeleccionados);
   document.querySelector('.filters-panel').appendChild(btnImprimirLote);
 
-  document.getElementById('btn-quitar-seleccion').addEventListener('click', quitarSeleccion);
+  on('btn-quitar-seleccion', 'click', quitarSeleccion);
 
-  document.getElementById('select-all').addEventListener('change', (e) => {
+  on('select-all', 'change', (e) => {
     document.querySelectorAll('.ticket-checkbox').forEach(cb => {
       cb.checked = e.target.checked;
       if (e.target.checked) {
@@ -129,57 +135,46 @@ function setupEventListeners() {
     actualizarContadorSeleccionados();
   });
 
-  // Toggle foliados
-  document.getElementById('toggle-foliados').addEventListener('change', (e) => {
+  on('toggle-foliados', 'change', (e) => {
     mostrarFoliados = e.target.checked;
     paginaActual = 1;
     renderizarTabla(datosFiltrados);
   });
 
-  // Paginación
-  document.getElementById('btn-prev').addEventListener('click', () => {
+  on('btn-prev', 'click', () => {
     if (paginaActual > 1) { paginaActual--; renderizarTabla(datosFiltrados); }
   });
-  document.getElementById('btn-next').addEventListener('click', () => {
+  on('btn-next', 'click', () => {
     const totalPages = Math.ceil(datosFiltrados.length / TICKETS_POR_PAGINA);
     if (paginaActual < totalPages) { paginaActual++; renderizarTabla(datosFiltrados); }
   });
 
-  document.getElementById('btn-cerrar-duplicados').addEventListener('click',
-    () => document.getElementById('modal-duplicados').classList.add('hidden'));
-  document.getElementById('btn-actualizar').addEventListener('click', () => procesarDuplicados('actualizar'));
-  document.getElementById('btn-ignorar').addEventListener('click', () => procesarDuplicados('ignorar'));
-  document.getElementById('btn-rechazar').addEventListener('click', () => procesarDuplicados('rechazar'));
+  on('btn-cerrar-duplicados', 'click', () => document.getElementById('modal-duplicados').classList.add('hidden'));
+  on('btn-actualizar', 'click', () => procesarDuplicados('actualizar'));
+  on('btn-ignorar', 'click', () => procesarDuplicados('ignorar'));
+  on('btn-rechazar', 'click', () => procesarDuplicados('rechazar'));
 
-  document.getElementById('btn-cerrar-validacion').addEventListener('click',
-    () => document.getElementById('modal-validacion').classList.add('hidden'));
-  document.getElementById('btn-cancelar-validacion').addEventListener('click',
-    () => document.getElementById('modal-validacion').classList.add('hidden'));
-  document.getElementById('btn-continuar-validacion').addEventListener('click', () => {
+  on('btn-cerrar-validacion', 'click', () => document.getElementById('modal-validacion').classList.add('hidden'));
+  on('btn-cancelar-validacion', 'click', () => document.getElementById('modal-validacion').classList.add('hidden'));
+  on('btn-continuar-validacion', 'click', () => {
     document.getElementById('modal-validacion').classList.add('hidden');
     mostrarConfirmacion();
   });
 
-  document.getElementById('btn-cerrar-confirmacion').addEventListener('click',
-    () => document.getElementById('modal-confirmacion').classList.add('hidden'));
-  document.getElementById('btn-cancelar-confirmacion').addEventListener('click',
-    () => document.getElementById('modal-confirmacion').classList.add('hidden'));
-  document.getElementById('btn-ejecutar-asignacion').addEventListener('click', async () => {
+  on('btn-cerrar-confirmacion', 'click', () => document.getElementById('modal-confirmacion').classList.add('hidden'));
+  on('btn-cancelar-confirmacion', 'click', () => document.getElementById('modal-confirmacion').classList.add('hidden'));
+  on('btn-ejecutar-asignacion', 'click', async () => {
     if (confirm('Esta accion no se puede deshacer. ¿Confirmar asignacion de folios?')) {
       await ejecutarAsignacion();
     }
   });
 
-  document.getElementById('btn-cerrar-resultado').addEventListener('click',
-    () => document.getElementById('modal-resultado').classList.add('hidden'));
-  document.getElementById('btn-cerrar-resultado-footer').addEventListener('click',
-    () => document.getElementById('modal-resultado').classList.add('hidden'));
+  on('btn-cerrar-resultado', 'click', () => document.getElementById('modal-resultado').classList.add('hidden'));
+  on('btn-cerrar-resultado-footer', 'click', () => document.getElementById('modal-resultado').classList.add('hidden'));
 
-  document.getElementById('btn-cerrar-ver').addEventListener('click',
-    () => document.getElementById('modal-ver-detalle').classList.add('hidden'));
-  document.getElementById('btn-cerrar-ver-footer').addEventListener('click',
-    () => document.getElementById('modal-ver-detalle').classList.add('hidden'));
-  document.getElementById('btn-imprimir-desde-modal').addEventListener('click', async () => {
+  on('btn-cerrar-ver', 'click', () => document.getElementById('modal-ver-detalle').classList.add('hidden'));
+  on('btn-cerrar-ver-footer', 'click', () => document.getElementById('modal-ver-detalle').classList.add('hidden'));
+  on('btn-imprimir-desde-modal', 'click', async () => {
     document.getElementById('modal-ver-detalle').classList.add('hidden');
     if (window._ticketActual) await imprimirTicketIndividual(window._ticketActual);
   });
@@ -198,10 +193,10 @@ function setupEventListeners() {
       document.getElementById('reporte-titulo').textContent = titulos[tipoReporteActual];
     });
   });
-  document.getElementById('btn-generar-reporte').addEventListener('click', generarReporte);
-  document.getElementById('btn-limpiar-rep').addEventListener('click', limpiarFiltrosReporte);
-  document.getElementById('btn-exp-csv').addEventListener('click', () => exportarReporteCSV(reporteActual));
-  document.getElementById('btn-exp-pdf').addEventListener('click', () => exportarReportePDF(reporteActual));
+  on('btn-generar-reporte', 'click', generarReporte);
+  on('btn-limpiar-rep', 'click', limpiarFiltrosReporte);
+  on('btn-exp-csv', 'click', () => exportarReporteCSV(reporteActual));
+  on('btn-exp-pdf', 'click', () => exportarReportePDF(reporteActual));
 
   setupConfiguracion();
 }

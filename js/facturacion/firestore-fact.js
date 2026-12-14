@@ -38,9 +38,10 @@ export async function obtenerTickets() {
 }
 
 // Escribe en lotes de 450 (límite Firestore = 500 por batch)
-export async function guardarTicketsLote(tickets) {
+export async function guardarTicketsLote(tickets, onProgress) {
   const base = getDb();
   let escritos = 0;
+  const total = tickets.length;
   for (let i = 0; i < tickets.length; i += 450) {
     const chunk = tickets.slice(i, i + 450);
     const batch = writeBatch(base);
@@ -67,7 +68,7 @@ export async function guardarTicketsLote(tickets) {
     });
     await batch.commit();
     escritos += chunk.length;
-    console.log(`Guardados ${escritos}/${tickets.length}`);
+    if (onProgress) onProgress(escritos, total);
   }
   return escritos;
 }

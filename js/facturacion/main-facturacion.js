@@ -14,7 +14,8 @@ import {
 import { renderizarConfiguracion, setupConfiguracion } from './configuracion.js';
 import {
   obtenerTickets, guardarTicketsLote, actualizarTickets,
-  reservarRangoFolios, obtenerSeries, registrarAuditoria, obtenerAuditoria
+  reservarRangoFolios, obtenerSeries, registrarAuditoria, setSerie,
+  invalidarCache, obtenerTimestampCache
 } from './firestore-fact.js';
 
 const SERIES_MENSUALES = {
@@ -94,6 +95,7 @@ function setupEventListeners() {
   });
 
   on('btn-asignar-folios', 'click', asignarFolios);
+  on('btn-refrescar', 'click', refrescarDesdeFirestore);
   on('btn-historial', 'click', abrirHistorial);
   on('btn-exportar-csv', 'click', exportarCSV);
   on('btn-exportar-pdf', 'click', exportarPDF);
@@ -203,12 +205,39 @@ function switchTab(tabName) {
   if (tabName === 'configuracion') renderizarConfiguracion(facturas);
 }
 
+async function refrescarDesdeFirestore() {
+  if (!confirm('Refrescar datos desde Firestore? Se ignorara el cache local.')) return;
+  const ov = document.createElement('div');
+  ov.id = 'spinner-overlay';
+  ov.className = 'spinner-overlay';
+  ov.innerHTML = `
+    <div class="spinner"></div>
+    <div class="spinner-texto">Sincronizando con Firestore...</div>
+    <div class="spinner-sub">Leyendo documentos</div>
+  `;
+  document.body.appendChild(ov);
+  try {
+    invalidarCache();
+    await cargarFacturas();
+    ov.remove();
+    alert('Datos sincronizados correctamente');
+  } catch (e) {
+    ov.remove();
+    alert('Error al sincronizar: ' + e.message);
+  }
+}
+
 async function cargarFacturas() {
   try {
     facturas = await obtenerTickets();
     aplicarFiltros();
     actualizarKPIs();
     actualizarFiltroClientes();
+    const ts = obtenerTimestampCache();
+    if (ts) {
+      const info = document.getElementById('ultima-importacion');
+      if (info) info.textContent = 'Cache: ' + new Date(ts).toLocaleString('es-MX');
+    }
   } catch (e) {
     console.error('Error al cargar de Firestore:', e);
     alert('No se pudo cargar desde Firestore: ' + e.message);
@@ -253,9 +282,10 @@ async function importarArchivo(file) {
       });
 
       ov.remove();
-      await cargarFacturas();
-      document.getElementById('ultima-importacion').textContent = new Date().toLocaleString('es-MX');
-    }
+  invalidarCache();
+  await cargarFacturas();
+  document.getElementById('ultima-importacion').textContent = new Date().toLocaleString('es-MX');
+}
   } catch (error) {
     const ov = document.getElementById('spinner-overlay');
     if (ov) ov.remove();
@@ -588,6 +618,7 @@ async function ejecutarAsignacion() {
       <div class="resultado-detalle-row"><span class="resultado-detalle-label">Monto total</span><span class="resultado-detalle-value">${formatMoneda(monto)}</span></div>`;
     document.getElementById('resultado-auditoria').innerHTML = `<strong>Registro de auditoria</strong>Fecha: ${new Date(ahora).toLocaleString('es-MX')}<br>Usuario: admin@gruposibru.com<br>Lotes: ${lotesAuditoria.length} serie(s)/año(s)`;
     document.getElementById('modal-resultado').classList.remove('hidden');
+    invalidarCache();
     await cargarFacturas();
   } catch (e) {
     console.error('Error asignacion:', e);

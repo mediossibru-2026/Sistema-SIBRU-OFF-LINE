@@ -20,8 +20,6 @@
 
   <nav class="nav-tabs">
     <div class="nav-tab active" data-tab="importacion">Importacion</div>
-    <div class="nav-tab" data-tab="tickets">Tickets</div>
-    <div class="nav-tab" data-tab="asignacion">Asignacion de Folios</div>
     <div class="nav-tab" data-tab="reportes">Reportes</div>
     <div class="nav-tab" data-tab="configuracion">Configuracion</div>
   </nav>
@@ -153,17 +151,7 @@
         </div>
       </div>
     </div>
-
-    <div id="tab-tickets" class="tab-content">
-      <h2>Vista Detallada de Tickets</h2>
-      <p>Contenido en desarrollo...</p>
-    </div>
-
-    <div id="tab-asignacion" class="tab-content">
-      <h2>Asignacion de Folios Fuera de Linea</h2>
-      <p>Contenido en desarrollo...</p>
-    </div>
-
+    
 <div id="tab-reportes" class="tab-content">
   <div class="reportes-layout">
     <!-- Panel de selección de reporte -->
@@ -255,10 +243,56 @@
 </div>
 
     <div id="tab-configuracion" class="tab-content">
-      <h2>Configuracion</h2>
-      <p>Contenido en desarrollo...</p>
+      <div class="config-grid">
+
+        <!-- SERIES MENSUALES -->
+        <div class="config-card">
+          <h3>Series Mensuales</h3>
+          <p class="config-desc">Contador de folios por serie. Editar solo si hay un error de numeración.</p>
+          <table class="config-tabla">
+            <thead>
+              <tr><th>Mes</th><th>Serie</th><th>Siguiente</th><th>Asignados</th></tr>
+            </thead>
+            <tbody id="series-body"></tbody>
+          </table>
+        </div>
+
+        <!-- CLIENTES DETECTADOS -->
+        <div class="config-card">
+          <h3>Clientes Detectados</h3>
+          <p class="config-desc">Clientes presentes en los tickets importados, con monto acumulado.</p>
+          <div class="config-buscar">
+            <input type="text" id="cfg-buscar-cliente" placeholder="Buscar cliente...">
+          </div>
+          <table class="config-tabla">
+            <thead>
+              <tr><th>Cliente</th><th>Tickets</th><th>Monto Acumulado</th></tr>
+            </thead>
+            <tbody id="clientes-body"></tbody>
+          </table>
+        </div>
+
+        <!-- AUDITORÍA -->
+        <div class="config-card full">
+          <h3>Auditoría de Asignaciones</h3>
+          <p class="config-desc">Registro de cada lote de folios asignados. Incluye fecha, usuario y rango.</p>
+          <div id="auditoria-body"></div>
+        </div>
+
+        <!-- RESPALDO -->
+        <div class="config-card full">
+          <h3>Respaldo y Restauración</h3>
+          <p class="config-desc">Exporta todos los datos a un archivo JSON o restaura desde uno existente.</p>
+          <div class="config-acciones">
+            <button class="btn-primary" id="btn-exportar-json">Exportar Respaldo JSON</button>
+            <button class="btn-outline" id="btn-importar-json">Restaurar desde JSON</button>
+            <input type="file" id="file-json" accept=".json" style="display:none">
+            <button class="btn-danger" id="btn-limpiar-todo">Borrar Todo</button>
+          </div>
+        </div>
+
+      </div>
     </div>
-  </main>
 
   <div id="modal-duplicados" class="modal hidden">
     <div class="modal-content">

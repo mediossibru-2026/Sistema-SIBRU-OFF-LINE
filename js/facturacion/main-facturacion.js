@@ -2,6 +2,19 @@
 import { procesarArchivoExcel } from './importador.js';
 import { validarDuplicados } from './validador.js';
 import { imprimirTicketIndividual, imprimirLote } from './impresor.js';
+import { procesarArchivoExcel } from './importador.js';
+import { validarDuplicados } from './validador.js';
+import { imprimirTicketIndividual, imprimirLote } from './impresor.js';
+import {
+  aplicarFiltrosReporte,
+  generarReporteFormaPago,
+  generarReporteCliente,
+  generarReporteFacturaSAT,
+  generarReporteDetalle,
+  renderizarReporte,
+  exportarReporteCSV,
+  exportarReportePDF
+} from './reportes.js';
 
 console.log('Modulo de Tickets iniciado');
 
@@ -139,6 +152,88 @@ document.getElementById('btn-cerrar-ver-footer').addEventListener('click', () =>
     document.getElementById('modal-resultado').classList.add('hidden');
   });
 
+  // ============ REPORTES ============
+  let reporteActual = null;
+  let tipoReporteActual = 'forma-pago';
+
+  // Selector de tipo de reporte
+  document.querySelectorAll('.reporte-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.reporte-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      tipoReporteActual = btn.dataset.reporte;
+      const titulos = {
+        'forma-pago': 'Totales por Forma de Pago',
+        'cliente': 'Totales por Cliente',
+        'factura-sat': 'Totales por Factura SAT',
+        'detalle': 'Tickets Detallados'
+      };
+      document.getElementById('reporte-titulo').textContent = titulos[tipoReporteActual];
+    });
+  });
+
+  // Generar reporte
+  document.getElementById('btn-generar-reporte').addEventListener('click', () => {
+    const filtros = {
+      mes: document.getElementById('rep-mes').value,
+      fechaDesde: document.getElementById('rep-fecha-desde').value,
+      fechaHasta: document.getElementById('rep-fecha-hasta').value,
+      cliente: document.getElementById('rep-cliente').value,
+      formaPago: document.getElementById('rep-forma-pago').value,
+      estado: document.getElementById('rep-estado').value,
+      folioSat: document.getElementById('rep-folio-sat').value
+    };
+
+    const filtradas = aplicarFiltrosReporte(facturas, filtros);
+
+    if (filtradas.length === 0) {
+      document.getElementById('reporte-contenido').innerHTML =
+        '<div class="reporte-vacio">No hay datos que coincidan con los filtros seleccionados.</div>';
+      reporteActual = null;
+      return;
+    }
+
+    let reporte;
+    switch (tipoReporteActual) {
+      case 'forma-pago':
+        reporte = generarReporteFormaPago(filtradas);
+        break;
+      case 'cliente':
+        reporte = generarReporteCliente(filtradas);
+        break;
+      case 'factura-sat':
+        reporte = generarReporteFacturaSAT(filtradas);
+        break;
+      case 'detalle':
+        reporte = generarReporteDetalle(filtradas);
+        break;
+    }
+
+    reporteActual = reporte;
+    renderizarReporte(reporte);
+  });
+
+  // Limpiar filtros de reportes
+  document.getElementById('btn-limpiar-rep').addEventListener('click', () => {
+    document.getElementById('rep-mes').value = '';
+    document.getElementById('rep-fecha-desde').value = '';
+    document.getElementById('rep-fecha-hasta').value = '';
+    document.getElementById('rep-cliente').value = '';
+    document.getElementById('rep-forma-pago').value = '';
+    document.getElementById('rep-estado').value = '';
+    document.getElementById('rep-folio-sat').value = '';
+  });
+
+  // Exportar CSV
+  document.getElementById('btn-exp-csv').addEventListener('click', () => {
+    exportarReporteCSV(reporteActual);
+  });
+
+  // Exportar PDF
+  document.getElementById('btn-exp-pdf').addEventListener('click', () => {
+    exportarReportePDF(reporteActual);
+  });
+  
   // Checkbox "seleccionar todos"
   document.getElementById('select-all').addEventListener('change', (e) => {
     const checkboxes = document.querySelectorAll('.ticket-checkbox');
@@ -355,6 +450,19 @@ function actualizarFiltroClientes() {
   });
   select.value = valorActual;
 }
+  // Actualizar también el filtro de clientes de reportes
+  const repCliente = document.getElementById('rep-cliente');
+  if (repCliente) {
+    const valorActual = repCliente.value;
+    repCliente.innerHTML = '<option value="">Todos</option>';
+    clientes.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c;
+      opt.textContent = c;
+      repCliente.appendChild(opt);
+    });
+    repCliente.value = valorActual;
+  }
 
 function aplicarFiltros() {
   const fechaDesde = document.getElementById('filter-fecha-desde').value;

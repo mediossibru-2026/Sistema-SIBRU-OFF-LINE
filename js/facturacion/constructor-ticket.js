@@ -17,12 +17,12 @@ export function construirTicket(ticket) {
   // Logo
   lineas.push({ tipo: 'logo' });
 
-  // Encabezado empresa
-  lineas.push({ tipo: 'center', texto: '*** GRUPO SIBRÜ***' });
-  lineas.push({ tipo: 'center', texto: 'Av. Morelos SN Local 1,Centro' });
-  lineas.push({ tipo: 'center', texto: 'Urbano, Cuautitlán Izcalli' });
-  lineas.push({ tipo: 'center', texto: 'TEL: 554206 0029 Y 554987 8203' });
-  lineas.push({ tipo: 'center', texto: '*** VENTA DE MOSTRADOR ***' });
+  // Encabezado empresa (en negritas)
+  lineas.push({ tipo: 'bold-center', texto: '*** GRUPO SIBRÜ***' });
+  lineas.push({ tipo: 'bold-center', texto: 'Av. Morelos SN Local 1,Centro' });
+  lineas.push({ tipo: 'bold-center', texto: 'Urbano, Cuautitlán Izcalli' });
+  lineas.push({ tipo: 'bold-center', texto: 'TEL: 554206 0029 Y 554987 8203' });
+  lineas.push({ tipo: 'bold-center', texto: '*** VENTA DE MOSTRADOR ***' });
 
   // Fecha y folio
   const fecha = new Date(ticket.fecha_factura);
@@ -127,8 +127,8 @@ export function generarHTMLTicket(ticket, qrDataURL) {
       case 'logo':
         html += `<div class="t-logo"><img src="${LOGO_URL}" alt="SIBRÜ"></div>`;
         break;
-      case 'center':
-        html += `<div class="t-line t-center">${escaparHTML(l.texto)}</div>`;
+      case 'bold-center':
+        html += `<div class="t-line t-center t-bold">${escaparHTML(l.texto)}</div>`;
         break;
       case 'left':
         html += `<div class="t-line">${escaparHTML(l.texto)}</div>`;

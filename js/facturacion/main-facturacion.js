@@ -122,23 +122,18 @@ function setupEventListeners() {
   on('btn-quitar-seleccion', 'click', quitarSeleccion);
 
   on('select-all', 'change', (e) => {
-    document.querySelectorAll('.ticket-checkbox').forEach(cb => {
-      cb.checked = e.target.checked;
-      if (e.target.checked) {
-        ticketsSeleccionados.add(cb.dataset.ticketId);
-        cb.closest('tr').classList.add('selected');
-      } else {
-        ticketsSeleccionados.delete(cb.dataset.ticketId);
-        cb.closest('tr').classList.remove('selected');
-      }
-    });
+    if (e.target.checked) {
+      datosFiltrados.forEach(f => ticketsSeleccionados.add(ticketKey(f)));
+    } else {
+      datosFiltrados.forEach(f => ticketsSeleccionados.delete(ticketKey(f)));
+    }
+    renderizarTabla(datosFiltrados);
     actualizarContadorSeleccionados();
   });
 
-  on('toggle-foliados', 'change', (e) => {
+ document.getElementById('toggle-foliados').addEventListener('change', (e) => {
     mostrarFoliados = e.target.checked;
-    paginaActual = 1;
-    renderizarTabla(datosFiltrados);
+    aplicarFiltros();
   });
 
   on('btn-prev', 'click', () => {
@@ -358,6 +353,7 @@ async function renderizarTabla(datos = null) {
     tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:40px;color:#888">No hay tickets que coincidan con los filtros.</td></tr>`;
     count.textContent = `Mostrando 0 de ${mostrar.length}`;
     actualizarTotales(mostrar);
+    actualizarSelectAll();
     return;
   }
 
@@ -393,12 +389,13 @@ async function renderizarTabla(datos = null) {
   count.textContent = `Mostrando ${pagina.length} de ${mostrar.length}`;
   actualizarTotales(mostrar);
   actualizarContadorSeleccionados();
+  actualizarSelectAll();
 }
 
 function actualizarSelectAll() {
-  const cbs = document.querySelectorAll('.ticket-checkbox');
   const sel = document.getElementById('select-all');
-  if (sel) sel.checked = cbs.length > 0 && Array.from(cbs).every(c => c.checked);
+  if (!sel) return;
+  sel.checked = datosFiltrados.length > 0 && datosFiltrados.every(f => ticketsSeleccionados.has(ticketKey(f)));
 }
 
 function actualizarContadorSeleccionados() {

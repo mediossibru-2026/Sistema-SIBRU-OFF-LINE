@@ -75,23 +75,23 @@ function renderizarClientes(facturas) {
     mapa[c].monto += f.total || 0;
   });
 
-  // Guardar lista completa en variable global para el buscador
   const listaCompleta = Object.entries(mapa).sort((a, b) => b[1].monto - a[1].monto);
   window._clientesLista = listaCompleta;
 
-  // Mostrar solo los primeros 10
-  const mostrar = listaCompleta.slice(0, 10);
+  // Poblar datalist predictivo
+  const dl = document.getElementById('clientes-datalist-cfg');
+  if (dl) dl.innerHTML = listaCompleta.map(([c]) => `<option value="${c}">`).join('');
+
   const total = listaCompleta.length;
+  const mostrar = listaCompleta.slice(0, 10);
 
   tbody.innerHTML = mostrar.map(([c, d]) => `<tr><td>${c}</td><td class="num">${d.count}</td><td class="num">${fmt(d.monto)}</td></tr>`).join('')
     || '<tr><td colspan="3" style="text-align:center;color:#888;padding:20px">Sin clientes</td></tr>';
 
-  // Nota al pie si hay más de 10
-  if (total > 10) {
-    const nota = document.getElementById('clientes-nota');
-    if (nota) nota.textContent = `Mostrando 10 de ${total} clientes. Usa el buscador para encontrar otros.`;
-  }
-}
+  const nota = document.getElementById('clientes-nota');
+  if (nota) nota.textContent = `Mostrando 10 de ${total} clientes. Usa el buscador para encontrar otros.`;
+
+  // Buscador predictivo + filtro en vivo (DENTRO de la funcion)
   const buscador = document.getElementById('cfg-buscar-cliente');
   if (buscador) {
     buscador.oninput = (e) => {
@@ -100,13 +100,14 @@ function renderizarClientes(facturas) {
       const filtrados = q ? lista.filter(([c]) => c.toLowerCase().includes(q)) : lista.slice(0, 10);
       tbody.innerHTML = filtrados.map(([c, d]) => `<tr><td>${c}</td><td class="num">${d.count}</td><td class="num">${fmt(d.monto)}</td></tr>`).join('')
         || '<tr><td colspan="3" style="text-align:center;color:#888;padding:20px">Sin resultados</td></tr>';
-      const nota = document.getElementById('clientes-nota');
-      if (nota) {
-        if (q) nota.textContent = `${filtrados.length} cliente(s) encontrado(s)`;
-        else nota.textContent = `Mostrando 10 de ${lista.length} clientes. Usa el buscador para encontrar otros.`;
+      const n = document.getElementById('clientes-nota');
+      if (n) {
+        if (q) n.textContent = `${filtrados.length} cliente(s) encontrado(s)`;
+        else n.textContent = `Mostrando 10 de ${lista.length} clientes. Usa el buscador para encontrar otros.`;
       }
     };
   }
+}
 
 async function renderizarAuditoria() {
   const cont = document.getElementById('auditoria-body');
@@ -144,7 +145,6 @@ function ocultarSpinner() {
   if (ov) ov.classList.add('hidden');
 }
 
-// Helper para evitar errores si un elemento no existe en el HTML
 function on(id, event, fn) {
   const el = document.getElementById(id);
   if (el) el.addEventListener(event, fn);
@@ -152,7 +152,6 @@ function on(id, event, fn) {
 }
 
 export function setupConfiguracion() {
-  // Exportar JSON
   on('btn-exportar-json', 'click', () => {
     const data = { version:2, exportado:new Date().toISOString(), facturas:facturasCache, series:seriesCache };
     const a = document.createElement('a');
@@ -162,7 +161,6 @@ export function setupConfiguracion() {
     alert('Respaldo exportado');
   });
 
-  // Importar JSON
   on('btn-importar-json', 'click', () => {
     const fileInput = document.getElementById('file-json');
     if (fileInput) fileInput.click();
@@ -185,7 +183,6 @@ export function setupConfiguracion() {
     reader.readAsText(file); e.target.value = '';
   });
 
-  // Borrar solo auditoría
   on('btn-limpiar-auditoria', 'click', async () => {
     if (!confirm('¿Borrar solo el registro de auditoria? Los tickets y series se conservan.')) return;
     mostrarSpinner('Borrando auditoria...', '');
@@ -195,7 +192,6 @@ export function setupConfiguracion() {
     await renderizarConfiguracion(facturasCache);
   });
 
-  // Borrar todo
   on('btn-limpiar-todo', 'click', async () => {
     const palabra = prompt('Para borrar TODO (tickets, folios, series y auditoria) escribe la palabra: BORRAR TODO');
     if (!palabra || palabra.trim().toUpperCase() !== 'BORRAR TODO') {

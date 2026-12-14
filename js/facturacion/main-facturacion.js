@@ -546,14 +546,24 @@ function ejecutarValidacionPrevia(tickets) {
     v.push({ tipo:'ok', icono:'OK', mensaje:'Todos con fecha valida' });
   }
 
-  const sats = tickets.map(t => t.numero_factura);
-  const dupSatSet = new Set(sats.filter((s,i)=>sats.indexOf(s)!==i));
-  const dupTickets = tickets.filter(t => dupSatSet.has(t.numero_factura));
-  if (dupTickets.length) {
-    v.push({ tipo:'warn', icono:'!', mensaje:`Folios SAT repetidos: ${[...dupSatSet].join(', ')}`,
-      tickets: dupTickets.map(t => ({ f:t, desc:`${t.numero_factura}/${t.ticket_microsip}` })) });
+  // Detectar folios SAT que ya tienen folios de sistema asignados en la base de datos
+  const foliosSATSeleccionados = [...new Set(tickets.map(t => t.numero_factura))];
+  const satsConFolioPrevio = foliosSATSeleccionados.filter(sat => {
+    // Buscar en TODA la base de datos (no solo la selección)
+    const ticketsExistentes = facturas.filter(f => 
+      f.numero_factura === sat && 
+      f.folio_fuera_de_linea && 
+      !tickets.includes(f) // Excluir los que estamos a punto de procesar
+    );
+    return ticketsExistentes.length > 0;
+  });
+
+  if (satsConFolioPrevio.length) {
+    const ticketsConflictivos = tickets.filter(t => satsConFolioPrevio.includes(t.numero_factura));
+    v.push({ tipo:'error', icono:'X', mensaje:`${satsConFolioPrevio.length} factura(s) SAT ya tienen folios de sistema asignados: ${satsConFolioPrevio.join(', ')}`,
+      tickets: ticketsConflictivos.map(t => ({ f:t, desc:`${t.numero_factura}/${t.ticket_microsip}` })) });
   } else {
-    v.push({ tipo:'ok', icono:'OK', mensaje:'Sin folios SAT duplicados' });
+    v.push({ tipo:'ok', icono:'OK', mensaje:'Sin conflictos con folios SAT existentes' });
   }
 
   const inconsist = tickets.filter(t => {

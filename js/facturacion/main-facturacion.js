@@ -557,18 +557,18 @@ function ejecutarValidacionPrevia(tickets) {
   }
 
   const inconsist = tickets.filter(t => {
-    const s = t.productos.reduce((a,p)=>a+(p.subtotal||0),0);
+    const s = t.productos.reduce((a,p)=>a+(p.subtotal||0)+(p.iva||0),0);
     return Math.abs(s-(t.total||0))>0.02;
   });
   if (inconsist.length) {
-    v.push({ tipo:'warn', icono:'!', mensaje:`${inconsist.length} ticket(s) con inconsistencia productos vs total`,
+    v.push({ tipo:'warn', icono:'!', mensaje:`${inconsist.length} ticket(s) con inconsistencia real (no es IVA)`,
       tickets: inconsist.map(t => {
-        const s = t.productos.reduce((a,p)=>a+(p.subtotal||0),0);
+        const s = t.productos.reduce((a,p)=>a+(p.subtotal||0)+(p.iva||0),0);
         const dif = Math.abs(s-(t.total||0));
         return { f:t, desc:`${t.numero_factura}/${t.ticket_microsip} (dif ${formatMoneda(dif)})` };
       }) });
   } else {
-    v.push({ tipo:'ok', icono:'OK', mensaje:'Montos consistentes' });
+    v.push({ tipo:'ok', icono:'OK', mensaje:'Montos consistentes (incluye IVA)' });
   }
 
   const monto = tickets.reduce((s,t)=>s+(t.total||0),0);
@@ -740,11 +740,13 @@ function llenarModalVer(f) {
   const verif = document.getElementById('det-verificacion');
   if (verif) {
     const sumaProd = (f.productos||[]).reduce((s,p)=>s+(p.subtotal||0),0);
-    const dif = Math.abs(sumaProd - (f.total||0));
+    const sumaIva  = (f.productos||[]).reduce((s,p)=>s+(p.iva||0),0);
+    const sumaConIva = sumaProd + sumaIva;
+    const dif = Math.abs(sumaConIva - (f.total||0));
     if (dif > 0.01) {
       verif.classList.remove('hidden');
       verif.classList.add('error');
-      verif.innerHTML = `<strong>Inconsistencia de montos:</strong> La suma de productos es ${formatMoneda(sumaProd)} pero el total declarado es ${formatMoneda(f.total)}. Diferencia: ${formatMoneda(dif)}.`;
+      verif.innerHTML = `<strong>Inconsistencia real:</strong> Subtotal ${formatMoneda(sumaProd)} + IVA ${formatMoneda(sumaIva)} = ${formatMoneda(sumaConIva)}, pero el total declarado es ${formatMoneda(f.total)}. Diferencia: ${formatMoneda(dif)}.`;
     } else {
       verif.classList.add('hidden');
       verif.classList.remove('error');

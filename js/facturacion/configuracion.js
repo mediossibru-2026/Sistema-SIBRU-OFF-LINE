@@ -111,58 +111,75 @@ function ocultarSpinner() {
 }
 
 export function setupConfiguracion() {
-  document.getElementById('btn-exportar-json').addEventListener('click', () => {
-    const data = { version:2, exportado:new Date().toISOString(), facturas:facturasCache, series:seriesCache };
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)], {type:'application/json'}));
-    a.download = `respaldo_facturacion_${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
-    alert('Respaldo exportado');
-  });
+  // Exportar JSON
+  const btnExport = document.getElementById('btn-exportar-json');
+  if (btnExport) {
+    btnExport.addEventListener('click', () => {
+      const data = { version:2, exportado:new Date().toISOString(), facturas:facturasCache, series:seriesCache };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)], {type:'application/json'}));
+      a.download = `respaldo_facturacion_${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      alert('Respaldo exportado');
+    });
+  }
 
-  document.getElementById('btn-importar-json').addEventListener('click',
-    () => document.getElementById('file-json').click());
+  // Importar JSON
+  const btnImport = document.getElementById('btn-importar-json');
+  const fileJson = document.getElementById('file-json');
+  if (btnImport && fileJson) {
+    btnImport.addEventListener('click', () => fileJson.click());
+    fileJson.addEventListener('change', async (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (!Array.isArray(data.facturas)) throw new Error('Archivo no válido');
+          if (!confirm(`Restaurar ${data.facturas.length} tickets a Firestore? Se sobrescriben los existentes.`)) return;
+          mostrarSpinner('Restaurando respaldo...', 'Escribiendo en Firestore');
+          await guardarTicketsLote(data.facturas);
+          ocultarSpinner();
+          alert('Datos restaurados. Recargando...'); location.reload();
+        } catch (err) { ocultarSpinner(); alert('Error al restaurar: ' + err.message); }
+      };
+      reader.readAsText(file); e.target.value = '';
+    });
+  }
 
-  document.getElementById('file-json').addEventListener('change', async (e) => {
-    const file = e.target.files[0]; if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (ev) => {
-      try {
-        const data = JSON.parse(ev.target.result);
-        if (!Array.isArray(data.facturas)) throw new Error('Archivo no válido');
-        if (!confirm(`Restaurar ${data.facturas.length} tickets a Firestore? Se sobrescriben los existentes.`)) return;
-        mostrarSpinner('Restaurando respaldo...', 'Escribiendo en Firestore');
-        await guardarTicketsLote(data.facturas);
-        ocultarSpinner();
-        alert('Datos restaurados. Recargando...'); location.reload();
-      } catch (err) { ocultarSpinner(); alert('Error al restaurar: ' + err.message); }
-    };
-    reader.readAsText(file); e.target.value = '';
-  });
+  // Borrar solo auditoría (opcional)
+  const btnAud = document.getElementById('btn-limpiar-auditoria');
+  if (btnAud) {
+    btnAud.addEventListener('click', async () => {
+      if (!confirm('¿Borrar solo el registro de auditoría? Los tickets y series se conservan.')) return;
+      mostrarSpinner('Borrando auditoría...', '');
+      await borrarAuditoria((p, t) => actualizarSpinner('Borrando auditoría...', `${p} de ${t} registros`));
+      ocultarSpinner();
+      alert('Auditoría borrada.');
+      await renderizarConfiguracion(facturasCache);
+    });
+  }
 
-  document.getElementById('btn-limpiar-auditoria').addEventListener('click', async () => {
-    if (!confirm('¿Borrar solo el registro de auditoría? Los tickets y series se conservan.')) return;
-    mostrarSpinner('Borrando auditoría...', '');
-    await borrarAuditoria((p, t) => actualizarSpinner('Borrando auditoría...', `${p} de ${t} registros`));
-    ocultarSpinner();
-    alert('Auditoría borrada.');
-    await renderizarConfiguracion(facturasCache);
-  });
-
-  document.getElementById('btn-limpiar-todo').addEventListener('click', async () => {
-    const palabra = prompt('Para borrar TODO (tickets, folios, series y auditoría) escribe la palabra: BORRAR TODO');
-    if (!palabra || palabra.trim().toUpperCase() !== 'BORRAR TODO') {
-      alert('Confirmación cancelada. No se escribió la palabra exacta.');
-      return;
-    }
-    mostrarSpinner('Borrando tickets...', 'Preparando');
-    await borrarTickets((p, t) => actualizarSpinner('Borrando tickets...', `${p} de ${t}`));
-    actualizarSpinner('Borrando auditoría...', '');
-    await borrarAuditoria((p, t) => actualizarSpinner('Borrando auditoría...', `${p} de ${t}`));
-    actualizarSpinner('Reiniciando series...', '');
-    await resetearSeries();
-    ocultarSpinner();
-    alert('Datos borrados de Firestore. Recargando...');
-    location.reload();
-  });
+  // Borrar todo
+  const btnBorrar = document.getElementById('btn-limpiar-todo');
+  if (btnBorrar) {
+    btnBorrar.addEventListener('click', async () => {
+      const palabra = prompt('Para borrar TODO (tickets, folios, series y auditoría) escribe la palabra: BORRAR TODO');
+      if (!palabra || palabra.trim().toUpperCase() !== 'BORRAR TODO') {
+        alert('Confirmación cancelada. No se escribió la palabra exacta.');
+        return;
+      }
+      mostrarSpinner('Borrando tickets...', 'Preparando');
+      await borrarTickets((p, t) => actualizarSpinner('Borrando tickets...', `${p} de ${t}`));
+      actualizarSpinner('Borrando auditoría...', '');
+      await borrarAuditoria((p, t) => actualizarSpinner('Borrando auditoría...', `${p} de ${t}`));
+      actualizarSpinner('Reiniciando series...', '');
+      await resetearSeries();
+      ocultarSpinner();
+      alert('Datos borrados de Firestore. Recargando...');
+      location.reload();
+    });
+  } else {
+    console.warn('⚠️ btn-limpiar-todo no encontrado en el HTML');
+  }
 }

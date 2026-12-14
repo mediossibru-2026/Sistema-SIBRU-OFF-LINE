@@ -206,24 +206,49 @@ async function cargarFacturas() {
 
 async function importarArchivo(file) {
   try {
+    // Mostrar spinner corporativo
+    const ov = document.createElement('div');
+    ov.id = 'spinner-overlay';
+    ov.className = 'spinner-overlay';
+    ov.innerHTML = `
+      <div class="spinner"></div>
+      <div class="spinner-texto" id="spinner-texto">Procesando archivo...</div>
+      <div class="spinner-sub" id="spinner-sub">Leyendo ${file.name}</div>
+    `;
+    document.body.appendChild(ov);
+
     const nuevas = await procesarArchivoExcel(file);
+    document.getElementById('spinner-texto').textContent = 'Agrupando tickets...';
+    document.getElementById('spinner-sub').textContent = `${nuevas.length} filas procesadas`;
+
     const existentes = new Set(facturas.map(ticketKey));
     const duplicados = nuevas.filter(f => existentes.has(ticketKey(f)));
     nuevasFacturasTemp = nuevas;
     duplicadosTemp = duplicados;
 
     if (duplicados.length > 0) {
+      document.getElementById('spinner-overlay').remove();
       document.getElementById('duplicados-count').textContent = duplicados.length;
       document.getElementById('duplicados-list').innerHTML = duplicados.map(f =>
         `<div class="duplicado-item"><strong>${f.numero_factura}</strong> - ${f.cliente} - ${formatMoneda(f.total)}</div>`
       ).join('');
       document.getElementById('modal-duplicados').classList.remove('hidden');
     } else {
-      await guardarTicketsLote(nuevas);
+      document.getElementById('spinner-texto').textContent = 'Guardando en Firestore...';
+      document.getElementById('spinner-sub').textContent = `0 de ${nuevas.length}`;
+
+      await guardarTicketsLote(nuevas, (p, t) => {
+        document.getElementById('spinner-texto').textContent = 'Guardando en Firestore...';
+        document.getElementById('spinner-sub').textContent = `${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')} tickets`;
+      });
+
+      document.getElementById('spinner-overlay').remove();
       await cargarFacturas();
       document.getElementById('ultima-importacion').textContent = new Date().toLocaleString('es-MX');
     }
   } catch (error) {
+    const ov = document.getElementById('spinner-overlay');
+    if (ov) ov.remove();
     console.error('Error al importar:', error);
     alert('Error al importar: ' + error.message);
   }

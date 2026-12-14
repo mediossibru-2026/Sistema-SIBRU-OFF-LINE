@@ -265,7 +265,26 @@ async function procesarDuplicados(accion) {
   } else {
     aGuardar = nuevasFacturasTemp;
   }
-  if (aGuardar.length > 0) await guardarTicketsLote(aGuardar);
+
+  if (aGuardar.length > 0) {
+    // Mostrar spinner
+    const ov = document.createElement('div');
+    ov.id = 'spinner-overlay';
+    ov.className = 'spinner-overlay';
+    ov.innerHTML = `
+      <div class="spinner"></div>
+      <div class="spinner-texto" id="spinner-texto">Guardando en Firestore...</div>
+      <div class="spinner-sub" id="spinner-sub">0 de ${aGuardar.length}</div>
+    `;
+    document.body.appendChild(ov);
+
+    await guardarTicketsLote(aGuardar, (p, t) => {
+      document.getElementById('spinner-sub').textContent = `${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')} tickets`;
+    });
+
+    ov.remove();
+  }
+
   await cargarFacturas();
   document.getElementById('ultima-importacion').textContent = new Date().toLocaleString('es-MX');
 }

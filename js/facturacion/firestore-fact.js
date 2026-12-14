@@ -1,10 +1,20 @@
 // js/facturacion/firestore-fact.js
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import {
-import {
-  getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc,
-  deleteDoc, writeBatch, increment, query, where, runTransaction
-} from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+  getFirestore,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  writeBatch,
+  increment,
+  query,
+  where,
+  runTransaction
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCsBT0lJ5671p_EOkQbkg5ZJu4rrsmqOuk",
@@ -24,21 +34,19 @@ function getDb() {
   return db;
 }
 
-const TICKETS = 'facturacion_tickets';
-const CONFIG = 'facturacion_config';
-const AUDITORIA = 'facturacion_auditoria';
+const TICKETS = "facturacion_tickets";
+const CONFIG = "facturacion_config";
+const AUDITORIA = "facturacion_auditoria";
 
-// docId natural: garantiza unicidad a nivel Firestore
 function ticketId(t) {
   return `${t.numero_factura}_${t.ticket_microsip}`;
 }
 
 export async function obtenerTickets() {
   const snap = await getDocs(collection(getDb(), TICKETS));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-// Escribe en lotes de 450 (límite Firestore = 500 por batch)
 export async function guardarTicketsLote(tickets, onProgress) {
   const base = getDb();
   let escritos = 0;
@@ -46,14 +54,14 @@ export async function guardarTicketsLote(tickets, onProgress) {
   for (let i = 0; i < tickets.length; i += 450) {
     const chunk = tickets.slice(i, i + 450);
     const batch = writeBatch(base);
-    chunk.forEach(t => {
+    chunk.forEach((t) => {
       batch.set(doc(base, TICKETS, ticketId(t)), {
         numero_factura: t.numero_factura,
         ticket_microsip: t.ticket_microsip,
         cliente: t.cliente,
         fecha_factura: t.fecha_factura,
-        cajero: t.cajero || '',
-        caja: t.caja || 'CAJA01',
+        cajero: t.cajero || "",
+        caja: t.caja || "CAJA01",
         productos: t.productos,
         formas_pago: t.formas_pago,
         forma_pago: t.forma_pago,
@@ -62,7 +70,7 @@ export async function guardarTicketsLote(tickets, onProgress) {
         total: t.total,
         kilos_totales: t.kilos_totales,
         folio_fuera_de_linea: t.folio_fuera_de_linea || null,
-        estado: t.estado || 'pendiente_folio',
+        estado: t.estado || "pendiente_folio",
         fecha_importacion: t.fecha_importacion || new Date().toISOString(),
         fecha_asignacion_folio: t.fecha_asignacion_folio || null
       });
@@ -79,10 +87,10 @@ export async function actualizarTickets(tickets) {
   for (let i = 0; i < tickets.length; i += 450) {
     const chunk = tickets.slice(i, i + 450);
     const batch = writeBatch(base);
-    chunk.forEach(t => {
+    chunk.forEach((t) => {
       batch.update(doc(base, TICKETS, ticketId(t)), {
         folio_fuera_de_linea: t.folio_fuera_de_linea,
-        estado: 'facturado',
+        estado: "facturado",
         fecha_asignacion_folio: t.fecha_asignacion_folio
       });
     });
@@ -90,27 +98,26 @@ export async function actualizarTickets(tickets) {
   }
 }
 
-// Reserva un rango de folios de forma atómica. Crea el doc de series si no existe.
 export async function reservarRangoFolios(serie, cantidad) {
   const base = getDb();
-  const ref = doc(base, CONFIG, 'series');
+  const ref = doc(base, CONFIG, "series");
   return await runTransaction(base, async (tx) => {
     const snap = await tx.get(ref);
-    const actual = (snap.exists() && snap.data()[serie]) ? snap.data()[serie] : 1;
+    const actual = snap.exists() && snap.data()[serie] ? snap.data()[serie] : 1;
     tx.set(ref, { [serie]: actual + cantidad }, { merge: true });
     return actual;
   });
 }
 
 export async function obtenerSeries() {
-  const snap = await getDoc(doc(getDb(), CONFIG, 'series'));
+  const snap = await getDoc(doc(getDb(), CONFIG, "series"));
   if (!snap.exists()) return {};
   return snap.data();
 }
 
 export async function setSerie(serie, numero) {
   const base = getDb();
-  const ref = doc(base, CONFIG, 'series');
+  const ref = doc(base, CONFIG, "series");
   const data = {};
   data[serie] = numero;
   await setDoc(ref, data, { merge: true });
@@ -122,7 +129,7 @@ export async function registrarAuditoria(lote) {
 
 export async function obtenerAuditoria() {
   const snap = await getDocs(collection(getDb(), AUDITORIA));
-  return snap.docs.map(d => d.data());
+  return snap.docs.map((d) => d.data());
 }
 
 export async function borrarTickets(onProgress) {
@@ -133,7 +140,7 @@ export async function borrarTickets(onProgress) {
   let procesados = 0;
   for (let i = 0; i < docs.length; i += 450) {
     const batch = writeBatch(base);
-    docs.slice(i, i + 450).forEach(d => batch.delete(d.ref));
+    docs.slice(i, i + 450).forEach((d) => batch.delete(d.ref));
     await batch.commit();
     procesados += Math.min(450, total - procesados);
     if (onProgress) onProgress(procesados, total);
@@ -148,7 +155,7 @@ export async function borrarAuditoria(onProgress) {
   let procesados = 0;
   for (let i = 0; i < docs.length; i += 450) {
     const batch = writeBatch(base);
-    docs.slice(i, i + 450).forEach(d => batch.delete(d.ref));
+    docs.slice(i, i + 450).forEach((d) => batch.delete(d.ref));
     await batch.commit();
     procesados += Math.min(450, total - procesados);
     if (onProgress) onProgress(procesados, total);
@@ -157,5 +164,5 @@ export async function borrarAuditoria(onProgress) {
 
 export async function resetearSeries() {
   const base = getDb();
-  await deleteDoc(doc(base, CONFIG, 'series'));
+  await deleteDoc(doc(base, CONFIG, "series"));
 }

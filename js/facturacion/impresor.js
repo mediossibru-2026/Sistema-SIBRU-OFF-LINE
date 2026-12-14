@@ -17,7 +17,7 @@ body {
   color: black;
 }
 .t-logo { text-align: center; margin: 4px 0; }
-.t-logo img { max-width: 68mm; max-height: 24mm; }
+.t-logo img { max-width: 136mm; max-height: 48mm; }
 .t-line {
   white-space: pre;
   line-height: 1.3;

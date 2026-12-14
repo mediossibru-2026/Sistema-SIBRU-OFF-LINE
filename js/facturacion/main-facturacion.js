@@ -513,19 +513,63 @@ async function asignarFolios() {
 
 function ejecutarValidacionPrevia(tickets) {
   const v = [];
+
   const sinCliente = tickets.filter(t => !t.cliente || !t.cliente.trim());
-  v.push(sinCliente.length ? { tipo:'error', icono:'X', mensaje:`${sinCliente.length} ticket(s) sin cliente` } : { tipo:'ok', icono:'OK', mensaje:'Todos los tickets tienen cliente' });
+  if (sinCliente.length) {
+    v.push({ tipo:'error', icono:'X', mensaje:`${sinCliente.length} ticket(s) sin cliente`,
+      tickets: sinCliente.map(t => ({ f:t, desc:`${t.numero_factura}/${t.ticket_microsip}` })) });
+  } else {
+    v.push({ tipo:'ok', icono:'OK', mensaje:'Todos los tickets tienen cliente' });
+  }
+
   const sinFP = tickets.filter(t => !t.forma_pago);
-  v.push(sinFP.length ? { tipo:'error', icono:'X', mensaje:`${sinFP.length} ticket(s) sin forma de pago` } : { tipo:'ok', icono:'OK', mensaje:'Todos tienen forma de pago' });
+  if (sinFP.length) {
+    v.push({ tipo:'error', icono:'X', mensaje:`${sinFP.length} ticket(s) sin forma de pago`,
+      tickets: sinFP.map(t => ({ f:t, desc:`${t.numero_factura}/${t.ticket_microsip}` })) });
+  } else {
+    v.push({ tipo:'ok', icono:'OK', mensaje:'Todos tienen forma de pago' });
+  }
+
   const cero = tickets.filter(t => !t.total || t.total <= 0);
-  v.push(cero.length ? { tipo:'warn', icono:'!', mensaje:`${cero.length} ticket(s) con monto $0.00` } : { tipo:'ok', icono:'OK', mensaje:'Todos con monto mayor a cero' });
+  if (cero.length) {
+    v.push({ tipo:'warn', icono:'!', mensaje:`${cero.length} ticket(s) con monto $0.00`,
+      tickets: cero.map(t => ({ f:t, desc:`${t.numero_factura}/${t.ticket_microsip}` })) });
+  } else {
+    v.push({ tipo:'ok', icono:'OK', mensaje:'Todos con monto mayor a cero' });
+  }
+
   const sinFecha = tickets.filter(t => !t.fecha_factura || isNaN(new Date(t.fecha_factura).getTime()));
-  v.push(sinFecha.length ? { tipo:'warn', icono:'!', mensaje:`${sinFecha.length} ticket(s) sin fecha valida` } : { tipo:'ok', icono:'OK', mensaje:'Todos con fecha valida' });
+  if (sinFecha.length) {
+    v.push({ tipo:'warn', icono:'!', mensaje:`${sinFecha.length} ticket(s) sin fecha valida`,
+      tickets: sinFecha.map(t => ({ f:t, desc:`${t.numero_factura}/${t.ticket_microsip}` })) });
+  } else {
+    v.push({ tipo:'ok', icono:'OK', mensaje:'Todos con fecha valida' });
+  }
+
   const sats = tickets.map(t => t.numero_factura);
-  const dupSat = [...new Set(sats.filter((s,i)=>sats.indexOf(s)!==i))];
-  v.push(dupSat.length ? { tipo:'warn', icono:'!', mensaje:`Folios SAT repetidos: ${dupSat.join(', ')}` } : { tipo:'ok', icono:'OK', mensaje:'Sin folios SAT duplicados' });
-  const inconsist = tickets.filter(t => { const s = t.productos.reduce((a,p)=>a+(p.subtotal||0),0); return Math.abs(s-t.total)>0.02; });
-  v.push(inconsist.length ? { tipo:'warn', icono:'!', mensaje:`${inconsist.length} ticket(s) con inconsistencia productos vs total` } : { tipo:'ok', icono:'OK', mensaje:'Montos consistentes' });
+  const dupSatSet = new Set(sats.filter((s,i)=>sats.indexOf(s)!==i));
+  const dupTickets = tickets.filter(t => dupSatSet.has(t.numero_factura));
+  if (dupTickets.length) {
+    v.push({ tipo:'warn', icono:'!', mensaje:`Folios SAT repetidos: ${[...dupSatSet].join(', ')}`,
+      tickets: dupTickets.map(t => ({ f:t, desc:`${t.numero_factura}/${t.ticket_microsip}` })) });
+  } else {
+    v.push({ tipo:'ok', icono:'OK', mensaje:'Sin folios SAT duplicados' });
+  }
+
+  const inconsist = tickets.filter(t => {
+    const s = t.productos.reduce((a,p)=>a+(p.subtotal||0),0);
+    return Math.abs(s-(t.total||0))>0.02;
+  });
+  if (inconsist.length) {
+    v.push({ tipo:'warn', icono:'!', mensaje:`${inconsist.length} ticket(s) con inconsistencia productos vs total`,
+      tickets: inconsist.map(t => {
+        const s = t.productos.reduce((a,p)=>a+(p.subtotal||0),0);
+        const dif = Math.abs(s-(t.total||0));
+        return { f:t, desc:`${t.numero_factura}/${t.ticket_microsip} (dif ${formatMoneda(dif)})` };
+      }) });
+  } else {
+    v.push({ tipo:'ok', icono:'OK', mensaje:'Montos consistentes' });
+  }
 
   const monto = tickets.reduce((s,t)=>s+(t.total||0),0);
   const fechas = tickets.map(t=>new Date(t.fecha_factura)).filter(d=>!isNaN(d.getTime()));
@@ -538,7 +582,16 @@ function ejecutarValidacionPrevia(tickets) {
   const claves = [...new Set(tickets.map(t => claveSerie(t.fecha_factura)))].sort();
   document.getElementById('val-serie').textContent = claves.join(', ');
 
-  document.getElementById('validaciones-list').innerHTML = v.map(x=>`<div class="validacion-item ${x.tipo}"><span class="validacion-icon">${x.icono}</span><span>${x.mensaje}</span></div>`).join('');
+  document.getElementById('validaciones-list').innerHTML = v.map(x=>`
+    <div class="validacion-item ${x.tipo}">
+      <span class="validacion-icon">${x.icono}</span>
+      <div class="validacion-texto">
+        <div>${x.mensaje}</div>
+        ${x.tickets && x.tickets.length ? `<div class="validacion-chips">${x.tickets.map(t=>`<button class="chip-ticket" onclick="verTicketClave('${ticketKey(t.f)}')">${t.desc}</button>`).join('')}</div>` : ''}
+      </div>
+    </div>
+  `).join('');
+
   const hayErr = v.some(x=>x.tipo==='error');
   const cont = document.getElementById('btn-continuar-validacion');
   cont.disabled = hayErr; cont.style.opacity = hayErr ? '0.5' : '1';
@@ -670,9 +723,7 @@ async function imprimirSeleccionados() {
   await imprimirLote(sel);
 }
 
-window.verFactura = (numeroFactura) => {
-  const f = facturas.find(x => x.numero_factura === numeroFactura);
-  if (!f) return;
+function llenarModalVer(f) {
   window._ticketActual = f;
   document.getElementById('det-folio-sat').textContent = f.numero_factura;
   document.getElementById('det-folio-fuera').textContent = f.folio_fuera_de_linea || 'Por asignar';
@@ -685,7 +736,36 @@ window.verFactura = (numeroFactura) => {
   document.getElementById('det-productos-body').innerHTML = (f.productos||[]).map(p =>
     `<tr><td>${p.nombre}</td><td>${p.cantidad.toFixed(4)}</td><td>${formatMoneda(p.precio)}</td><td><strong>${formatMoneda(p.subtotal)}</strong></td></tr>`
   ).join('') || '<tr><td colspan="4" style="text-align:center;color:#888">Sin productos</td></tr>';
+
+  const verif = document.getElementById('det-verificacion');
+  if (verif) {
+    const sumaProd = (f.productos||[]).reduce((s,p)=>s+(p.subtotal||0),0);
+    const dif = Math.abs(sumaProd - (f.total||0));
+    if (dif > 0.01) {
+      verif.classList.remove('hidden');
+      verif.classList.add('error');
+      verif.innerHTML = `<strong>Inconsistencia de montos:</strong> La suma de productos es ${formatMoneda(sumaProd)} pero el total declarado es ${formatMoneda(f.total)}. Diferencia: ${formatMoneda(dif)}.`;
+    } else {
+      verif.classList.add('hidden');
+      verif.classList.remove('error');
+      verif.innerHTML = '';
+    }
+  }
+
   document.getElementById('modal-ver-detalle').classList.remove('hidden');
+}
+
+window.verFactura = (numeroFactura) => {
+  const f = facturas.find(x => x.numero_factura === numeroFactura);
+  if (!f) return;
+  llenarModalVer(f);
+};
+
+window.verTicketClave = (clave) => {
+  let f = facturas.find(x => ticketKey(x) === clave);
+  if (!f) f = ticketsPendientesAsignacion.find(x => ticketKey(x) === clave);
+  if (!f) { alert('Ticket no encontrado'); return; }
+  llenarModalVer(f);
 };
 
 window.imprimirFactura = async (numeroFactura) => {

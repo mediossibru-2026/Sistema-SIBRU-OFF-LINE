@@ -1367,3 +1367,42 @@ tbody tr.selected {
   color: #888;
   font-size: 13px;
 }
+/* Spinner corporativo (verde + naranja del logo) */
+.spinner-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(27, 94, 32, 0.85);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  gap: 20px;
+}
+
+.spinner-overlay.hidden { display: none; }
+
+.spinner {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #2e7d32, #ffd54f, #f57c00, #2e7d32);
+  -webkit-mask: radial-gradient(closest-side, transparent 68%, #000 69%);
+  mask: radial-gradient(closest-side, transparent 68%, #000 69%);
+  animation: girar 0.9s linear infinite;
+}
+
+@keyframes girar { to { transform: rotate(360deg); } }
+
+.spinner-texto {
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.spinner-sub {
+  color: rgba(255,255,255,0.8);
+  font-size: 12px;
+  margin-top: 4px;
+}

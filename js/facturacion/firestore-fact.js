@@ -1,8 +1,9 @@
 // js/facturacion/firestore-fact.js
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
 import {
+import {
   getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc,
-  deleteDoc, writeBatch, increment, query, where
+  deleteDoc, writeBatch, increment, query, where, runTransaction
 } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -89,13 +90,14 @@ export async function actualizarTickets(tickets) {
   }
 }
 
-// Reserva un rango de folios de forma atómica. Devuelve el número inicial.
+// Reserva un rango de folios de forma atómica. Crea el doc de series si no existe.
 export async function reservarRangoFolios(serie, cantidad) {
   const base = getDb();
   const ref = doc(base, CONFIG, 'series');
-  return await getDoc(ref).then(async (snap) => {
+  return await runTransaction(base, async (tx) => {
+    const snap = await tx.get(ref);
     const actual = (snap.exists() && snap.data()[serie]) ? snap.data()[serie] : 1;
-    await updateDoc(ref, { [serie]: increment(cantidad) });
+    tx.set(ref, { [serie]: actual + cantidad }, { merge: true });
     return actual;
   });
 }
@@ -109,10 +111,9 @@ export async function obtenerSeries() {
 export async function setSerie(serie, numero) {
   const base = getDb();
   const ref = doc(base, CONFIG, 'series');
-  const snap = await getDoc(ref);
-  const data = snap.exists() ? snap.data() : {};
+  const data = {};
   data[serie] = numero;
-  await setDoc(ref, data);
+  await setDoc(ref, data, { merge: true });
 }
 
 export async function registrarAuditoria(lote) {

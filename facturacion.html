@@ -76,9 +76,8 @@
         </div>
         <div class="filter-group">
           <label>Cliente</label>
-          <select id="filter-cliente">
-            <option value="">Todos los clientes</option>
-          </select>
+          <input type="text" id="filter-cliente" list="clientes-datalist" placeholder="Escribe para buscar...">
+          <datalist id="clientes-datalist"></datalist>
         </div>
         <div class="filter-group">
           <label>Forma de Pago</label>
@@ -155,9 +154,6 @@
           <span>Siguiente folio: <strong id="siguiente-folio">DC26-0001</strong></span>
         </div>
         <div>
-          <button class="btn-outline" id="btn-cambiar-serie">Cambiar Serie</button>
-        </div>
-        <div>
           <button class="btn-outline" id="btn-exportar-csv">Exportar CSV</button>
           <button class="btn-primary" id="btn-exportar-pdf">Exportar PDF</button>
         </div>
@@ -203,9 +199,8 @@
           </div>
           <div class="filtro-group">
             <label>Cliente</label>
-            <select id="rep-cliente">
-              <option value="">Todos</option>
-            </select>
+            <input type="text" id="rep-cliente" list="rep-clientes-datalist" placeholder="Escribe para buscar...">
+            <datalist id="rep-clientes-datalist"></datalist>
           </div>
           <div class="filtro-group">
             <label>Forma de Pago</label>
@@ -296,6 +291,22 @@
       </div>
     </div>
   </main>
+
+  <div id="modal-historial" class="modal hidden">
+    <div class="modal-content modal-historial">
+      <div class="modal-header">
+        <h3>Historial de Importaciones y Asignaciones</h3>
+        <button class="modal-close" id="btn-cerrar-historial">X</button>
+      </div>
+      <div class="modal-body modal-historial-body">
+        <p class="config-desc">Registro de cada lote de folios asignados desde Firestore. Incluye fecha, serie, rango, cantidad, monto y usuario.</p>
+        <div id="historial-body"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-outline" id="btn-cerrar-historial-footer">Cerrar</button>
+      </div>
+    </div>
+  </div>
 
   <div id="modal-duplicados" class="modal hidden">
     <div class="modal-content">

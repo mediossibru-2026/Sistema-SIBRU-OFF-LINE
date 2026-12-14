@@ -14,7 +14,7 @@ import {
 import { renderizarConfiguracion, setupConfiguracion } from './configuracion.js';
 import {
   obtenerTickets, guardarTicketsLote, actualizarTickets,
-  reservarRangoFolios, obtenerSeries, registrarAuditoria, setSerie
+  reservarRangoFolios, obtenerSeries, registrarAuditoria, obtenerAuditoria
 } from './firestore-fact.js';
 
 const SERIES_MENSUALES = {
@@ -30,12 +30,9 @@ let duplicadosTemp = [];
 let reporteActual = null;
 let tipoReporteActual = 'forma-pago';
 
-// Paginación
 let paginaActual = 1;
 const TICKETS_POR_PAGINA = 50;
 let datosFiltrados = [];
-
-// Toggle foliados
 let mostrarFoliados = false;
 
 function claveSerie(fecha) {
@@ -78,11 +75,10 @@ async function cargarConfiguracion() {
 }
 
 function setupEventListeners() {
-  // Helper para evitar errores si un elemento no existe
   function on(id, event, fn) {
     const el = document.getElementById(id);
     if (el) el.addEventListener(event, fn);
-    else console.warn(`⚠️ Elemento no encontrado: ${id}`);
+    else console.warn(`Elemento no encontrado: ${id}`);
   }
 
   document.querySelectorAll('.nav-tab').forEach(tab => {
@@ -98,13 +94,13 @@ function setupEventListeners() {
   });
 
   on('btn-asignar-folios', 'click', asignarFolios);
+  on('btn-historial', 'click', abrirHistorial);
   on('btn-exportar-csv', 'click', exportarCSV);
   on('btn-exportar-pdf', 'click', exportarPDF);
-  on('btn-cambiar-serie', 'click', cambiarSerie);
 
-  ['filter-fecha-desde','filter-fecha-hasta','filter-cliente','filter-forma-pago'].forEach(id =>
+  ['filter-fecha-desde','filter-fecha-hasta','filter-forma-pago'].forEach(id =>
     on(id, 'change', () => { paginaActual = 1; aplicarFiltros(); }));
-  ['filter-folio-fuera','filter-folio-sat'].forEach(id =>
+  ['filter-folio-fuera','filter-folio-sat','filter-cliente'].forEach(id =>
     on(id, 'input', () => { paginaActual = 1; aplicarFiltros(); }));
 
   const btnLimpiar = document.createElement('button');
@@ -131,7 +127,7 @@ function setupEventListeners() {
     actualizarContadorSeleccionados();
   });
 
- document.getElementById('toggle-foliados').addEventListener('change', (e) => {
+  on('toggle-foliados', 'change', (e) => {
     mostrarFoliados = e.target.checked;
     aplicarFiltros();
   });
@@ -173,6 +169,9 @@ function setupEventListeners() {
     document.getElementById('modal-ver-detalle').classList.add('hidden');
     if (window._ticketActual) await imprimirTicketIndividual(window._ticketActual);
   });
+
+  on('btn-cerrar-historial', 'click', () => document.getElementById('modal-historial').classList.add('hidden'));
+  on('btn-cerrar-historial-footer', 'click', () => document.getElementById('modal-historial').classList.add('hidden'));
 
   document.querySelectorAll('.reporte-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -304,7 +303,7 @@ function aplicarFiltros() {
   const fh = document.getElementById('filter-fecha-hasta').value;
   const ff = document.getElementById('filter-folio-fuera').value.toLowerCase();
   const fs = document.getElementById('filter-folio-sat').value.toLowerCase();
-  const cl = document.getElementById('filter-cliente').value;
+  const cl = document.getElementById('filter-cliente').value.toLowerCase();
   const fp = document.getElementById('filter-forma-pago').value;
 
   datosFiltrados = facturas.filter(f => {
@@ -312,9 +311,8 @@ function aplicarFiltros() {
     if (fh && new Date(f.fecha_factura) > new Date(fh + 'T23:59:59')) return false;
     if (ff && f.folio_fuera_de_linea && !f.folio_fuera_de_linea.toLowerCase().includes(ff)) return false;
     if (fs && !f.numero_factura.toLowerCase().includes(fs)) return false;
-    if (cl && f.cliente !== cl) return false;
+    if (cl && !String(f.cliente).toLowerCase().includes(cl)) return false;
     if (fp && f.forma_pago !== fp) return false;
-    // Por defecto, ocultar foliados
     if (!mostrarFoliados && f.folio_fuera_de_linea) return false;
     return true;
   });
@@ -337,14 +335,12 @@ async function renderizarTabla(datos = null) {
   const count = document.getElementById('table-count');
   const mostrar = datos || datosFiltrados;
 
-  // Paginación
   const totalPages = Math.max(1, Math.ceil(mostrar.length / TICKETS_POR_PAGINA));
   if (paginaActual > totalPages) paginaActual = totalPages;
   const inicio = (paginaActual - 1) * TICKETS_POR_PAGINA;
   const fin = inicio + TICKETS_POR_PAGINA;
   const pagina = mostrar.slice(inicio, fin);
 
-  // Actualizar controles de paginación
   document.getElementById('btn-prev').disabled = paginaActual <= 1;
   document.getElementById('btn-next').disabled = paginaActual >= totalPages;
   document.getElementById('pagination-info').textContent = `Pagina ${paginaActual} de ${totalPages}`;
@@ -421,11 +417,12 @@ function actualizarKPIs() {
 }
 
 function actualizarFiltroClientes() {
-  const sel = document.getElementById('filter-cliente');
   const clientes = [...new Set(facturas.map(f => f.cliente))].sort();
-  sel.innerHTML = '<option value="">Todos los clientes</option>' + clientes.map(c => `<option value="${c}">${c}</option>`).join('');
-  const rep = document.getElementById('rep-cliente');
-  if (rep) rep.innerHTML = '<option value="">Todos</option>' + clientes.map(c => `<option value="${c}">${c}</option>`).join('');
+  const opts = clientes.map(c => `<option value="${c}">`).join('');
+  const dl1 = document.getElementById('clientes-datalist');
+  if (dl1) dl1.innerHTML = opts;
+  const dl2 = document.getElementById('rep-clientes-datalist');
+  if (dl2) dl2.innerHTML = opts;
 }
 
 function quitarSeleccion() {
@@ -433,6 +430,48 @@ function quitarSeleccion() {
   document.querySelectorAll('.ticket-checkbox').forEach(cb => { cb.checked = false; cb.closest('tr').classList.remove('selected'); });
   document.getElementById('select-all').checked = false;
   actualizarContadorSeleccionados();
+}
+
+async function abrirHistorial() {
+  const cont = document.getElementById('historial-body');
+  cont.innerHTML = '<div class="historial-vacio">Cargando desde Firestore...</div>';
+  document.getElementById('modal-historial').classList.remove('hidden');
+  try {
+    const aud = await obtenerAuditoria();
+    if (aud.length === 0) {
+      cont.innerHTML = '<div class="historial-vacio">No hay importaciones ni asignaciones registradas.</div>';
+      return;
+    }
+    const orden = aud.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+    cont.innerHTML = `
+      <table class="historial-tabla">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Serie</th>
+            <th>Rango de Folios</th>
+            <th class="num">Tickets</th>
+            <th class="num">Monto</th>
+            <th>Usuario</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${orden.map(a => `
+            <tr>
+              <td>${new Date(a.fecha).toLocaleString('es-MX')}</td>
+              <td><strong>${a.serie}</strong></td>
+              <td><span class="folio-chip">${a.folioInicial} — ${a.folioFinal}</span></td>
+              <td class="num">${a.cantidad}</td>
+              <td class="num">${formatMoneda(a.montoTotal)}</td>
+              <td>${a.usuario}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (e) {
+    cont.innerHTML = `<div class="historial-vacio">Error al cargar historial: ${e.message}</div>`;
+  }
 }
 
 async function asignarFolios() {
@@ -556,22 +595,6 @@ async function ejecutarAsignacion() {
   }
 }
 
-async function cambiarSerie() {
-  const clave = claveActual();
-  const series = await obtenerSeries();
-  const actual = series[clave] || 1;
-  const entrada = prompt(
-    `Ajustar contador de ${clave}.\nProximo folio actual: ${formatoFolio(clave, actual)}\n\nIngresa el numero del proximo folio:`,
-    String(actual)
-  );
-  if (entrada === null) return;
-  const numero = parseInt(entrada);
-  if (isNaN(numero) || numero < 1) { alert('Numero invalido'); return; }
-  await setSerie(clave, numero);
-  await cargarConfiguracion();
-  alert(`Contador de ${clave} ajustado. Proximo folio: ${formatoFolio(clave, numero)}`);
-}
-
 function generarReporte() {
   const filtros = {
     mes: document.getElementById('rep-mes').value,
@@ -626,7 +649,6 @@ window.verFactura = (numeroFactura) => {
   document.getElementById('det-fecha').textContent = new Date(f.fecha_factura).toLocaleDateString('es-MX');
   document.getElementById('det-cajero').textContent = f.cajero || '—';
   document.getElementById('det-forma-pago').textContent = f.forma_pago || '—';
-  // Ticket Microsip OCULTO (no se muestra en el modal)
   document.getElementById('det-kilos').textContent = f.kilos_totales ? `${f.kilos_totales.toFixed(2)} KG` : '—';
   document.getElementById('det-total').textContent = formatMoneda(f.total);
   document.getElementById('det-productos-body').innerHTML = (f.productos||[]).map(p =>

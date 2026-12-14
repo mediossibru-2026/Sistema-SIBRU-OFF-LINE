@@ -10,14 +10,14 @@ const CSS_TICKET = `
 body {
   font-family: 'Courier New', Courier, monospace;
   font-size: 11pt;
-  width: 80mm;
+  width: 100mm;
   margin: 0 auto;
   padding: 3mm;
   background: white;
   color: black;
 }
 .t-logo { text-align: center; margin: 4px 0; }
-.t-logo img { max-width: 136mm; max-height: 48mm; }
+.t-logo img { max-width: 90mm; max-height: 24mm; }
 .t-line {
   white-space: pre;
   line-height: 1.3;

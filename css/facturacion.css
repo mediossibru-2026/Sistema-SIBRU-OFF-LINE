@@ -320,9 +320,9 @@ tbody tr:hover {
 
 .folio-fuera {
   font-weight: 700;
-  color: #f57c00;
+  color: #1b5e20;
   font-family: 'Courier New', monospace;
-  background: #fff8e1;
+  background: #e8f5e9;
   padding: 4px 8px;
   border-radius: 3px;
   display: inline-block;
@@ -1467,3 +1467,41 @@ tbody tr.selected {
   color: #555;
   font-weight: 500;
 }
+/* Modal Historial */
+.modal-historial { max-width: 860px; }
+.modal-historial-body { padding: 24px; max-height: 70vh; overflow-y: auto; }
+
+.historial-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-top: 12px;
+}
+
+.historial-tabla th {
+  background: #f5f7f5;
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #555;
+  border-bottom: 2px solid #e0e0e0;
+}
+
+.historial-tabla td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.historial-tabla tbody tr:hover { background: #f9fbf9; }
+
+.historial-tabla .num { text-align: right; font-family: 'Courier New', monospace; }
+.historial-tabla .folio-chip {
+  font-family: 'Courier New', monospace;
+  font-weight: 700;
+  color: #1b5e20;
+  background: #e8f5e9;
+  padding: 2px 8px;
+  border-radius: 3px;
+}
+.historial-vacio { text-align: center; padding: 30px; color: #888; font-size: 13px; }

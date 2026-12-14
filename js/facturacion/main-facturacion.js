@@ -23,14 +23,31 @@ const SERIES_MENSUALES = {
 };
 
 let facturas = [];
-let serieActiva = 'EN';
-let siguienteNumero = 1;
 let ticketsSeleccionados = new Set();
 let ticketsPendientesAsignacion = [];
 let nuevasFacturasTemp = [];
 let duplicadosTemp = [];
 let reporteActual = null;
 let tipoReporteActual = 'forma-pago';
+
+// Serie-año derivado de la fecha de la factura. Ej: fecha dic/2026 -> "DC-2026"
+function claveSerie(fecha) {
+  const d = new Date(fecha);
+  const serie = SERIES_MENSUALES[d.getMonth()] || 'EN';
+  return `${serie}-${d.getFullYear()}`;
+}
+
+// Folio visible: EN26-0001
+function formatoFolio(clave, numero) {
+  const [serie, anio] = clave.split('-');
+  const yy = String(anio).slice(-2);
+  return `${serie}${yy}-${String(numero).padStart(4, '0')}`;
+}
+
+// Clave del año/mes actual para el header
+function claveActual() {
+  return claveSerie(new Date());
+}
 
 function formatMoneda(valor) {
   if (valor === null || valor === undefined || isNaN(valor)) return '$0.00';
@@ -47,12 +64,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 async function cargarConfiguracion() {
-  serieActiva = SERIES_MENSUALES[new Date().getMonth()];
   const series = await obtenerSeries();
-  siguienteNumero = series[serieActiva] || 1;
-  document.getElementById('serie-activa').textContent = serieActiva;
-  document.getElementById('siguiente-folio').textContent =
-    `${serieActiva}${String(siguienteNumero).padStart(4, '0')}`;
+  const clave = claveActual();
+  const sig = series[clave] || 1;
+  document.getElementById('serie-activa').textContent = clave.split('-')[0];
+  document.getElementById('siguiente-folio').textContent = formatoFolio(clave, sig);
 }
 
 function setupEventListeners() {
@@ -146,7 +162,6 @@ function setupEventListeners() {
     if (window._ticketActual) await imprimirTicketIndividual(window._ticketActual);
   });
 
-  // Reportes
   document.querySelectorAll('.reporte-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.reporte-btn').forEach(b => b.classList.remove('active'));
@@ -223,7 +238,7 @@ async function procesarDuplicados(accion) {
     const dup = new Set(duplicadosTemp.map(ticketKey));
     aGuardar = nuevasFacturasTemp.filter(f => !dup.has(ticketKey(f)));
   } else {
-    aGuardar = nuevasFacturasTemp; // actualizar = sobrescribe todo
+    aGuardar = nuevasFacturasTemp;
   }
   if (aGuardar.length > 0) await guardarTicketsLote(aGuardar);
   await cargarFacturas();
@@ -365,7 +380,11 @@ function ejecutarValidacionPrevia(tickets) {
   document.getElementById('val-total').textContent = tickets.length.toLocaleString('es-MX');
   document.getElementById('val-monto').textContent = formatMoneda(monto);
   document.getElementById('val-rango').textContent = fmin && fmax ? `${fmin.toLocaleDateString('es-MX')} — ${fmax.toLocaleDateString('es-MX')}` : 'Sin fechas válidas';
-  document.getElementById('val-serie').textContent = `${serieActiva}${String(siguienteNumero).padStart(4,'0')} — ${serieActiva}${String(siguienteNumero+tickets.length-1).padStart(4,'0')}`;
+
+  // Series/años involucrados
+  const claves = [...new Set(tickets.map(t => claveSerie(t.fecha_factura)))].sort();
+  document.getElementById('val-serie').textContent = claves.join(', ');
+
   document.getElementById('validaciones-list').innerHTML = v.map(x=>`<div class="validacion-item ${x.tipo}"><span class="validacion-icon">${x.icono}</span><span>${x.mensaje}</span></div>`).join('');
   const hayErr = v.some(x=>x.tipo==='error');
   const cont = document.getElementById('btn-continuar-validacion');
@@ -376,12 +395,24 @@ function ejecutarValidacionPrevia(tickets) {
   document.getElementById('modal-validacion').classList.remove('hidden');
 }
 
-function mostrarConfirmacion() {
+async function mostrarConfirmacion() {
   const t = [...ticketsPendientesAsignacion].sort((a,b)=>new Date(a.fecha_factura)-new Date(b.fecha_factura));
   ticketsPendientesAsignacion = t;
+
+  // Calcular folios de vista previa sin reservar aún
+  const series = await obtenerSeries();
+  const contadores = {};
+  const vista = t.map(x => {
+    const clave = claveSerie(x.fecha_factura);
+    if (contadores[clave] === undefined) contadores[clave] = (series[clave] || 1);
+    const folio = formatoFolio(clave, contadores[clave]);
+    contadores[clave]++;
+    return { ticket: x, folio };
+  });
+
   document.getElementById('confirmacion-preview').innerHTML =
     `<div class="conf-row conf-row-header"><span>Folio Asignado</span><span>Folio SAT / Cliente</span><span>Fecha</span><span style="text-align:right">Total</span></div>` +
-    t.map((x,i)=>`<div class="conf-row"><span class="conf-folio">${serieActiva}${String(siguienteNumero+i).padStart(4,'0')}</span><span class="conf-cliente">${x.numero_factura} — ${x.cliente}</span><span class="conf-fecha">${new Date(x.fecha_factura).toLocaleDateString('es-MX')}</span><span class="conf-monto">${formatMoneda(x.total)}</span></div>`).join('');
+    vista.map(({ticket, folio}) => `<div class="conf-row"><span class="conf-folio">${folio}</span><span class="conf-cliente">${ticket.numero_factura} — ${ticket.cliente}</span><span class="conf-fecha">${new Date(ticket.fecha_factura).toLocaleDateString('es-MX')}</span><span class="conf-monto">${formatMoneda(ticket.total)}</span></div>`).join('');
   document.getElementById('conf-total').textContent = t.length.toLocaleString('es-MX');
   document.getElementById('conf-monto').textContent = formatMoneda(t.reduce((s,x)=>s+(x.total||0),0));
   document.getElementById('modal-confirmacion').classList.remove('hidden');
@@ -389,32 +420,53 @@ function mostrarConfirmacion() {
 
 async function ejecutarAsignacion() {
   const t = ticketsPendientesAsignacion;
-  const inicio = siguienteNumero;
   const monto = t.reduce((s,x)=>s+(x.total||0),0);
+  const ahora = new Date().toISOString();
+
   try {
-    const reservado = await reservarRangoFolios(serieActiva, t.length);
-    const ahora = new Date().toISOString();
-    t.forEach((x,i)=>{ x.folio_fuera_de_linea = `${serieActiva}${String(reservado+i).padStart(4,'0')}`; x.fecha_asignacion_folio = ahora; x.estado='facturado'; });
-    await actualizarTickets(t);
-    await registrarAuditoria({
-      fecha: ahora, serie: serieActiva,
-      folioInicial: `${serieActiva}${String(reservado).padStart(4,'0')}`,
-      folioFinal: `${serieActiva}${String(reservado+t.length-1).padStart(4,'0')}`,
-      cantidad: t.length, montoTotal: monto,
-      usuario: 'admin@gruposibru.com',
-      tickets: t.map(x=>({ folioAsignado:x.folio_fuera_de_linea, folioSAT:x.numero_factura, cliente:x.cliente, total:x.total }))
+    // Agrupar por serie-año y reservar rango atómico por grupo
+    const grupos = {};
+    t.forEach(x => {
+      const clave = claveSerie(x.fecha_factura);
+      (grupos[clave] = grupos[clave] || []).push(x);
     });
-    siguienteNumero = reservado + t.length;
-    document.getElementById('siguiente-folio').textContent = `${serieActiva}${String(siguienteNumero).padStart(4,'0')}`;
+
+    const lotesAuditoria = [];
+    for (const clave of Object.keys(grupos)) {
+      const items = grupos[clave];
+      const inicio = await reservarRangoFolios(clave, items.length);
+      items.forEach((x, i) => {
+        x.folio_fuera_de_linea = formatoFolio(clave, inicio + i);
+        x.fecha_asignacion_folio = ahora;
+        x.estado = 'facturado';
+      });
+      lotesAuditoria.push({
+        fecha: ahora, serie: clave,
+        folioInicial: formatoFolio(clave, inicio),
+        folioFinal: formatoFolio(clave, inicio + items.length - 1),
+        cantidad: items.length,
+        montoTotal: items.reduce((s,x)=>s+(x.total||0),0),
+        usuario: 'admin@gruposibru.com',
+        tickets: items.map(x=>({ folioAsignado:x.folio_fuera_de_linea, folioSAT:x.numero_factura, cliente:x.cliente, total:x.total }))
+      });
+    }
+
+    await actualizarTickets(t);
+    for (const lote of lotesAuditoria) await registrarAuditoria(lote);
+
+    // Actualizar header con la clave actual
+    const series = await obtenerSeries();
+    const clave = claveActual();
+    document.getElementById('serie-activa').textContent = clave.split('-')[0];
+    document.getElementById('siguiente-folio').textContent = formatoFolio(clave, series[clave] || 1);
+
     document.getElementById('modal-confirmacion').classList.add('hidden');
-    document.getElementById('resultado-msg').textContent = `Se asignaron ${t.length} folios en la serie ${serieActiva}.`;
-    document.getElementById('resultado-detalle').innerHTML = `
-      <div class="resultado-detalle-row"><span class="resultado-detalle-label">Serie</span><span class="resultado-detalle-value">${serieActiva}</span></div>
-      <div class="resultado-detalle-row"><span class="resultado-detalle-label">Rango</span><span class="resultado-detalle-value">${serieActiva}${String(inicio).padStart(4,'0')} — ${serieActiva}${String(inicio+t.length-1).padStart(4,'0')}</span></div>
-      <div class="resultado-detalle-row"><span class="resultado-detalle-label">Cantidad</span><span class="resultado-detalle-value">${t.length}</span></div>
-      <div class="resultado-detalle-row"><span class="resultado-detalle-label">Monto</span><span class="resultado-detalle-value">${formatMoneda(monto)}</span></div>
-      <div class="resultado-detalle-row"><span class="resultado-detalle-label">Siguiente</span><span class="resultado-detalle-value">${serieActiva}${String(siguienteNumero).padStart(4,'0')}</span></div>`;
-    document.getElementById('resultado-auditoria').innerHTML = `<strong>Registro de auditoría</strong>Fecha: ${new Date(ahora).toLocaleString('es-MX')}<br>Usuario: admin@gruposibru.com<br>Folios: ${serieActiva}${String(inicio).padStart(4,'0')} a ${serieActiva}${String(inicio+t.length-1).padStart(4,'0')}`;
+    document.getElementById('resultado-msg').textContent = `Se asignaron ${t.length} folios.`;
+    document.getElementById('resultado-detalle').innerHTML = lotesAuditoria.map(l => `
+      <div class="resultado-detalle-row"><span class="resultado-detalle-label">${l.serie}</span><span class="resultado-detalle-value">${l.folioInicial} — ${l.folioFinal} (${l.cantidad})</span></div>
+    `).join('') + `
+      <div class="resultado-detalle-row"><span class="resultado-detalle-label">Monto total</span><span class="resultado-detalle-value">${formatMoneda(monto)}</span></div>`;
+    document.getElementById('resultado-auditoria').innerHTML = `<strong>Registro de auditoría</strong>Fecha: ${new Date(ahora).toLocaleString('es-MX')}<br>Usuario: admin@gruposibru.com<br>Lotes: ${lotesAuditoria.length} serie(s)/año(s)`;
     document.getElementById('modal-resultado').classList.remove('hidden');
     await cargarFacturas();
   } catch (e) {
@@ -424,13 +476,12 @@ async function ejecutarAsignacion() {
 }
 
 function cambiarSerie() {
-  const s = prompt('Nueva serie (ej: FE, MR, AB):', serieActiva);
-  if (s && s.trim().length === 2) {
-    serieActiva = s.trim().toUpperCase();
-    obtenerSeries().then(ser => {
-      siguienteNumero = ser[serieActiva] || 1;
-      document.getElementById('serie-activa').textContent = serieActiva;
-      document.getElementById('siguiente-folio').textContent = `${serieActiva}${String(siguienteNumero).padStart(4,'0')}`;
+  const clave = claveActual();
+  const serie = prompt(`Ajustar contador de ${clave}. Ingresa el número del próximo folio:`, String(obtenerSeriesCache?.[clave] || 1));
+  if (serie && !isNaN(parseInt(serie))) {
+    import('./firestore-fact.js').then(m => m.setSerie(clave, parseInt(serie))).then(() => {
+      cargarConfiguracion();
+      alert(`Contador de ${clave} ajustado. Próximo folio: ${formatoFolio(clave, parseInt(serie))}`);
     });
   }
 }

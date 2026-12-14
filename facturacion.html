@@ -9,9 +9,7 @@
 <body>
   <header class="main-header">
     <div class="header-left">
-<div class="header-logo">
-  <img src="https://res.cloudinary.com/sdhnyr5e/image/upload/v1793814011/Retrato_Google_con_Sonrisa.png" alt="SIBRÜ">
-</div>
+      <img src="https://res.cloudinary.com/sdhnyr5e/image/upload/v1793814011/Retrato_Google_con_Sonrisa.png" alt="SIBRÜ" class="header-logo">
       <h1>Modulo de Tickets <span>| Fuera de Linea</span></h1>
     </div>
     <div class="header-right">
@@ -21,13 +19,13 @@
   </header>
 
   <nav class="nav-tabs">
-    <div class="nav-tab active" data-tab="importacion">Importacion</div>
+    <div class="nav-tab active" data-tab="tickets">Tickets</div>
     <div class="nav-tab" data-tab="reportes">Reportes</div>
     <div class="nav-tab" data-tab="configuracion">Configuracion</div>
   </nav>
 
   <main class="main-content">
-    <div id="tab-importacion" class="tab-content active">
+    <div id="tab-tickets" class="tab-content active">
       <div class="kpi-grid">
         <div class="kpi-card">
           <div class="kpi-value" id="kpi-importadas">0</div>
@@ -56,7 +54,7 @@
         <div class="import-info">
           Ultima importacion: <strong id="ultima-importacion">N/A</strong>
         </div>
-        <button class="btn-secondary" id="btn-asignar-folios">Asignar Folios Fuera de Linea</button>
+        <button class="btn-secondary" id="btn-asignar-folios">Asignar Folios Ticket</button>
       </div>
 
       <div class="filters-panel">
@@ -69,8 +67,8 @@
           <input type="date" id="filter-fecha-hasta">
         </div>
         <div class="filter-group">
-          <label>Folio Fuera de Linea</label>
-          <input type="text" id="filter-folio-fuera" placeholder="Ej: EN0001">
+          <label>Folio Ticket</label>
+          <input type="text" id="filter-folio-fuera" placeholder="Ej: DC26-0001">
         </div>
         <div class="filter-group">
           <label>Folio SAT</label>
@@ -95,54 +93,62 @@
         </div>
       </div>
 
-<div class="table-container">
-  <div class="table-header">
-    <h3>Tickets Importados</h3>
-    <div class="header-actions">
-      <span class="selected-count" id="selected-count">0 seleccionados</span>
-<button class="btn-clear-selection" id="btn-quitar-seleccion">Quitar selección</button>
-      <span class="count" id="table-count">Mostrando 0 de 0</span>
-    </div>
-  </div>
-  <table>
-    <thead>
-      <tr>
-        <th class="checkbox-col">
-          <input type="checkbox" id="select-all" title="Seleccionar todos">
-        </th>
-        <th>Folio Fuera de Linea</th>
-        <th>Folio SAT</th>
-        <th>Cliente</th>
-        <th>Fecha Factura</th>
-        <th>Forma Pago</th>
-        <th>Total</th>
-        <th>Estado</th>
-        <th>Acciones</th>
-      </tr>
-    </thead>
-    <tbody id="table-body">
-      <tr>
-        <td colspan="9" style="text-align:center;padding:40px;color:#888">
-          No hay tickets importados. Haz clic en "Importar desde Excel" para comenzar.
-        </td>
-      </tr>
-    </tbody>
-    <tfoot id="table-footer">
-      <tr class="totals-row">
-        <td></td>
-        <td colspan="5"><strong>TOTALES</strong></td>
-        <td><strong id="total-monto">$0.00</strong></td>
-        <td colspan="2"><strong id="total-count">0 tickets</strong></td>
-      </tr>
-    </tfoot>
-  </table>
-</div>
+      <div class="table-controls">
+        <label class="toggle-foliados">
+          <input type="checkbox" id="toggle-foliados">
+          <span>Mostrar tickets ya foliados</span>
+        </label>
+        <div class="pagination-controls" id="pagination-controls">
+          <button class="btn-pagination" id="btn-prev" disabled>Anterior</button>
+          <span class="pagination-info" id="pagination-info">Pagina 1 de 1</span>
+          <button class="btn-pagination" id="btn-next" disabled>Siguiente</button>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <div class="table-header">
+          <h3>Tickets Pendientes</h3>
+          <span class="count" id="table-count">Mostrando 0 de 0</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th class="checkbox-col">
+                <input type="checkbox" id="select-all" title="Seleccionar todos">
+              </th>
+              <th>Folio Ticket</th>
+              <th>Folio SAT</th>
+              <th>Cliente</th>
+              <th>Fecha Factura</th>
+              <th>Forma Pago</th>
+              <th>Total</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="table-body">
+            <tr>
+              <td colspan="9" style="text-align:center;padding:40px;color:#888">
+                No hay tickets importados. Haz clic en "Importar desde Excel" para comenzar.
+              </td>
+            </tr>
+          </tbody>
+          <tfoot id="table-footer">
+            <tr class="totals-row">
+              <td></td>
+              <td colspan="5"><strong>TOTALES</strong></td>
+              <td><strong id="total-monto">$0.00</strong></td>
+              <td colspan="2"><strong id="total-count">0 tickets</strong></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
 
       <div class="footer-info">
         <div class="serie-config">
           <span>Serie activa:</span>
-          <span class="serie-badge" id="serie-activa">EN</span>
-          <span>Siguiente folio: <strong id="siguiente-folio">EN0001</strong></span>
+          <span class="serie-badge" id="serie-activa">DC</span>
+          <span>Siguiente folio: <strong id="siguiente-folio">DC26-0001</strong></span>
         </div>
         <div>
           <button class="btn-outline" id="btn-cambiar-serie">Cambiar Serie</button>
@@ -153,113 +159,108 @@
         </div>
       </div>
     </div>
-    
-<div id="tab-reportes" class="tab-content">
-  <div class="reportes-layout">
-    <!-- Panel de selección de reporte -->
-    <aside class="reportes-sidebar">
-      <h3>Seleccionar Reporte</h3>
-      <div class="reporte-selector">
-        <button class="reporte-btn active" data-reporte="forma-pago">Totales por Forma de Pago</button>
-        <button class="reporte-btn" data-reporte="cliente">Totales por Cliente</button>
-        <button class="reporte-btn" data-reporte="factura-sat">Totales por Factura SAT</button>
-        <button class="reporte-btn" data-reporte="detalle">Tickets Detallados</button>
-      </div>
 
-      <h3>Filtros</h3>
-      <div class="filtro-group">
-        <label>Mes rápido</label>
-        <select id="rep-mes">
-          <option value="">Todos los meses</option>
-          <option value="2">Febrero 2026</option>
-          <option value="3">Marzo 2026</option>
-          <option value="4">Abril 2026</option>
-          <option value="5">Mayo 2026</option>
-          <option value="6">Junio 2026</option>
-          <option value="7">Julio 2026</option>
-          <option value="8">Agosto 2026</option>
-          <option value="9">Septiembre 2026</option>
-          <option value="10">Octubre 2026</option>
-          <option value="11">Noviembre 2026</option>
-          <option value="12">Diciembre 2026</option>
-        </select>
-      </div>
-      <div class="filtro-group">
-        <label>Fecha Desde</label>
-        <input type="date" id="rep-fecha-desde">
-      </div>
-      <div class="filtro-group">
-        <label>Fecha Hasta</label>
-        <input type="date" id="rep-fecha-hasta">
-      </div>
-      <div class="filtro-group">
-        <label>Cliente</label>
-        <select id="rep-cliente">
-          <option value="">Todos</option>
-        </select>
-      </div>
-      <div class="filtro-group">
-        <label>Forma de Pago</label>
-        <select id="rep-forma-pago">
-          <option value="">Todas</option>
-          <option value="Efectivo">Efectivo</option>
-          <option value="Transferencia">Transferencia</option>
-          <option value="Crédito">Crédito</option>
-          <option value="TD">TD</option>
-          <option value="TC">TC</option>
-        </select>
-      </div>
-      <div class="filtro-group">
-        <label>Estado</label>
-        <select id="rep-estado">
-          <option value="">Todos</option>
-          <option value="facturado">Facturados</option>
-          <option value="pendiente">Pendientes</option>
-        </select>
-      </div>
-      <div class="filtro-group">
-        <label>Folio SAT</label>
-        <input type="text" id="rep-folio-sat" placeholder="Ej: FM6662">
-      </div>
+    <div id="tab-reportes" class="tab-content">
+      <div class="reportes-layout">
+        <aside class="reportes-sidebar">
+          <h3>Seleccionar Reporte</h3>
+          <div class="reporte-selector">
+            <button class="reporte-btn active" data-reporte="forma-pago">Totales por Forma de Pago</button>
+            <button class="reporte-btn" data-reporte="cliente">Totales por Cliente</button>
+            <button class="reporte-btn" data-reporte="factura-sat">Totales por Factura SAT</button>
+            <button class="reporte-btn" data-reporte="detalle">Tickets Detallados</button>
+          </div>
 
-      <button class="btn-primary btn-generar-reporte" id="btn-generar-reporte">Generar Reporte</button>
-      <button class="btn-outline btn-limpiar-rep" id="btn-limpiar-rep">Limpiar Filtros</button>
-    </aside>
+          <h3>Filtros</h3>
+          <div class="filtro-group">
+            <label>Mes rapido</label>
+            <select id="rep-mes">
+              <option value="">Todos los meses</option>
+              <option value="2">Febrero 2026</option>
+              <option value="3">Marzo 2026</option>
+              <option value="4">Abril 2026</option>
+              <option value="5">Mayo 2026</option>
+              <option value="6">Junio 2026</option>
+              <option value="7">Julio 2026</option>
+              <option value="8">Agosto 2026</option>
+              <option value="9">Septiembre 2026</option>
+              <option value="10">Octubre 2026</option>
+              <option value="11">Noviembre 2026</option>
+              <option value="12">Diciembre 2026</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Fecha Desde</label>
+            <input type="date" id="rep-fecha-desde">
+          </div>
+          <div class="filtro-group">
+            <label>Fecha Hasta</label>
+            <input type="date" id="rep-fecha-hasta">
+          </div>
+          <div class="filtro-group">
+            <label>Cliente</label>
+            <select id="rep-cliente">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Forma de Pago</label>
+            <select id="rep-forma-pago">
+              <option value="">Todas</option>
+              <option value="Efectivo">Efectivo</option>
+              <option value="Transferencia">Transferencia</option>
+              <option value="Credito">Credito</option>
+              <option value="TD">TD</option>
+              <option value="TC">TC</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Estado</label>
+            <select id="rep-estado">
+              <option value="">Todos</option>
+              <option value="facturado">Facturados</option>
+              <option value="pendiente">Pendientes</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Folio SAT</label>
+            <input type="text" id="rep-folio-sat" placeholder="Ej: FM6662">
+          </div>
 
-    <!-- Área de resultado -->
-    <section class="reportes-main">
-      <div class="reporte-header">
-        <h2 id="reporte-titulo">Totales por Forma de Pago</h2>
-        <div class="reporte-acciones">
-          <button class="btn-outline" id="btn-exp-csv">Exportar CSV</button>
-          <button class="btn-outline" id="btn-exp-pdf">Exportar PDF</button>
-        </div>
+          <button class="btn-primary btn-generar-reporte" id="btn-generar-reporte">Generar Reporte</button>
+          <button class="btn-outline btn-limpiar-rep" id="btn-limpiar-rep">Limpiar Filtros</button>
+        </aside>
+
+        <section class="reportes-main">
+          <div class="reporte-header">
+            <h2 id="reporte-titulo">Totales por Forma de Pago</h2>
+            <div class="reporte-acciones">
+              <button class="btn-outline" id="btn-exp-csv">Exportar CSV</button>
+              <button class="btn-outline" id="btn-exp-pdf">Exportar PDF</button>
+            </div>
+          </div>
+          <div id="reporte-contenido" class="reporte-contenido">
+            <div class="reporte-vacio">
+              Selecciona un reporte y haz clic en "Generar Reporte"
+            </div>
+          </div>
+        </section>
       </div>
-      <div id="reporte-contenido" class="reporte-contenido">
-        <div class="reporte-vacio">
-          Selecciona un reporte y haz clic en "Generar Reporte"
-        </div>
-      </div>
-    </section>
-  </div>
-</div>
+    </div>
 
     <div id="tab-configuracion" class="tab-content">
       <div class="config-grid">
-
-        <!-- SERIES MENSUALES -->
         <div class="config-card">
           <h3>Series Mensuales</h3>
-          <p class="config-desc">Contador de folios por serie. Editar solo si hay un error de numeración.</p>
+          <p class="config-desc">Contador de folios por serie. Editar solo si hay un error de numeracion.</p>
           <table class="config-tabla">
             <thead>
-              <tr><th>Mes</th><th>Serie</th><th>Siguiente</th><th>Asignados</th></tr>
+              <tr><th>Mes</th><th>Anio</th><th>Serie</th><th>Siguiente</th><th>Asignados</th></tr>
             </thead>
             <tbody id="series-body"></tbody>
           </table>
         </div>
 
-        <!-- CLIENTES DETECTADOS -->
         <div class="config-card">
           <h3>Clientes Detectados</h3>
           <p class="config-desc">Clientes presentes en los tickets importados, con monto acumulado.</p>
@@ -274,27 +275,23 @@
           </table>
         </div>
 
-        <!-- AUDITORÍA -->
         <div class="config-card full">
-          <h3>Auditoría de Asignaciones</h3>
+          <h3>Auditoria de Asignaciones</h3>
           <p class="config-desc">Registro de cada lote de folios asignados. Incluye fecha, usuario y rango.</p>
           <div id="auditoria-body"></div>
         </div>
 
-        <!-- RESPALDO -->
         <div class="config-card full">
-          <h3>Respaldo y Restauración</h3>
-          <p class="config-desc">Exporta todos los datos a un archivo JSON o restaura desde uno existente.</p>
+          <h3>Gestion de Datos en Firestore</h3>
+          <p class="config-desc">Los datos se almacenan en la nube (Firestore). No se requieren respaldos JSON. Usa estas acciones con precaucion.</p>
           <div class="config-acciones">
-            <button class="btn-primary" id="btn-exportar-json">Exportar Respaldo JSON</button>
-            <button class="btn-outline" id="btn-importar-json">Restaurar desde JSON</button>
-            <input type="file" id="file-json" accept=".json" style="display:none">
-            <button class="btn-danger" id="btn-limpiar-todo">Borrar Todo</button>
+            <button class="btn-outline" id="btn-limpiar-auditoria">Borrar Auditoria</button>
+            <button class="btn-danger" id="btn-limpiar-todo">Borrar Todo (Tickets + Auditoria + Series)</button>
           </div>
         </div>
-
       </div>
     </div>
+  </main>
 
   <div id="modal-duplicados" class="modal hidden">
     <div class="modal-content">
@@ -314,161 +311,154 @@
     </div>
   </div>
 
-<!-- MODAL: Validación previa -->
-<div id="modal-validacion" class="modal hidden">
-  <div class="modal-content modal-validacion">
-    <div class="modal-header">
-      <h3>Validación Previa</h3>
-      <button class="modal-close" id="btn-cerrar-validacion">X</button>
-    </div>
-    <div class="modal-body modal-validacion-body">
-      <div class="validacion-resumen">
-        <div class="validacion-stat">
-          <span class="validacion-stat-label">Tickets a procesar</span>
-          <span class="validacion-stat-value" id="val-total">0</span>
+  <div id="modal-validacion" class="modal hidden">
+    <div class="modal-content modal-validacion">
+      <div class="modal-header">
+        <h3>Validacion Previa</h3>
+        <button class="modal-close" id="btn-cerrar-validacion">X</button>
+      </div>
+      <div class="modal-body modal-validacion-body">
+        <div class="validacion-resumen">
+          <div class="validacion-stat">
+            <span class="validacion-stat-label">Tickets a procesar</span>
+            <span class="validacion-stat-value" id="val-total">0</span>
+          </div>
+          <div class="validacion-stat">
+            <span class="validacion-stat-label">Monto total</span>
+            <span class="validacion-stat-value" id="val-monto">$0.00</span>
+          </div>
+          <div class="validacion-stat">
+            <span class="validacion-stat-label">Rango de fechas</span>
+            <span class="validacion-stat-value" id="val-rango">—</span>
+          </div>
+          <div class="validacion-stat">
+            <span class="validacion-stat-label">Series/años</span>
+            <span class="validacion-stat-value" id="val-serie">—</span>
+          </div>
         </div>
-        <div class="validacion-stat">
-          <span class="validacion-stat-label">Monto total</span>
-          <span class="validacion-stat-value" id="val-monto">$0.00</span>
-        </div>
-        <div class="validacion-stat">
-          <span class="validacion-stat-label">Rango de fechas</span>
-          <span class="validacion-stat-value" id="val-rango">—</span>
-        </div>
-        <div class="validacion-stat">
-          <span class="validacion-stat-label">Serie a aplicar</span>
-          <span class="validacion-stat-value" id="val-serie">—</span>
+
+        <h4 class="productos-title">Validaciones</h4>
+        <div id="validaciones-list"></div>
+
+        <div class="validacion-alert hidden" id="validacion-alert">
+          <strong>Advertencia:</strong>
+          <span id="validacion-alert-msg"></span>
         </div>
       </div>
-
-      <h4 class="productos-title">Validaciones</h4>
-      <div id="validaciones-list"></div>
-
-      <div class="validacion-alert hidden" id="validacion-alert">
-        <strong>Advertencia:</strong>
-        <span id="validacion-alert-msg"></span>
+      <div class="modal-footer">
+        <button class="btn-outline" id="btn-cancelar-validacion">Cancelar</button>
+        <button class="btn-primary" id="btn-continuar-validacion">Continuar</button>
       </div>
     </div>
-    <div class="modal-footer">
-      <button class="btn-outline" id="btn-cancelar-validacion">Cancelar</button>
-      <button class="btn-primary" id="btn-continuar-validacion">Continuar</button>
-    </div>
   </div>
-</div>
 
-<!-- MODAL: Confirmación con resumen -->
-<div id="modal-confirmacion" class="modal hidden">
-  <div class="modal-content modal-confirmacion">
-    <div class="modal-header">
-      <h3>Confirmar Asignación de Folios</h3>
-      <button class="modal-close" id="btn-cerrar-confirmacion">X</button>
-    </div>
-    <div class="modal-body modal-confirmacion-body">
-      <p class="confirmacion-intro">Los siguientes tickets recibirán folio en orden cronológico:</p>
-      <div class="confirmacion-preview" id="confirmacion-preview"></div>
-      <div class="confirmacion-total-bar">
-        <span>Total de tickets:</span>
-        <strong id="conf-total">0</strong>
-        <span>Monto total:</span>
-        <strong id="conf-monto">$0.00</strong>
+  <div id="modal-confirmacion" class="modal hidden">
+    <div class="modal-content modal-confirmacion">
+      <div class="modal-header">
+        <h3>Confirmar Asignacion de Folios</h3>
+        <button class="modal-close" id="btn-cerrar-confirmacion">X</button>
+      </div>
+      <div class="modal-body modal-confirmacion-body">
+        <p class="confirmacion-intro">Los siguientes tickets recibiran folio en orden cronologico:</p>
+        <div class="confirmacion-preview" id="confirmacion-preview"></div>
+        <div class="confirmacion-total-bar">
+          <span>Total de tickets:</span>
+          <strong id="conf-total">0</strong>
+          <span>Monto total:</span>
+          <strong id="conf-monto">$0.00</strong>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-outline" id="btn-cancelar-confirmacion">Cancelar</button>
+        <button class="btn-secondary" id="btn-ejecutar-asignacion">Ejecutar Asignacion</button>
       </div>
     </div>
-    <div class="modal-footer">
-      <button class="btn-outline" id="btn-cancelar-confirmacion">Cancelar</button>
-      <button class="btn-secondary" id="btn-ejecutar-asignacion">Ejecutar Asignación</button>
-    </div>
   </div>
-</div>
 
-<!-- MODAL: Resultado de asignación -->
-<div id="modal-resultado" class="modal hidden">
-  <div class="modal-content modal-resultado">
-    <div class="modal-header">
-      <h3>Asignación Completada</h3>
-      <button class="modal-close" id="btn-cerrar-resultado">X</button>
-    </div>
-    <div class="modal-body modal-resultado-body">
-      <div class="resultado-icon">OK</div>
-      <p class="resultado-msg" id="resultado-msg"></p>
-      <div class="resultado-detalle" id="resultado-detalle"></div>
-      <div class="resultado-auditoria" id="resultado-auditoria"></div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn-primary" id="btn-cerrar-resultado-footer">Cerrar</button>
+  <div id="modal-resultado" class="modal hidden">
+    <div class="modal-content modal-resultado">
+      <div class="modal-header">
+        <h3>Asignacion Completada</h3>
+        <button class="modal-close" id="btn-cerrar-resultado">X</button>
+      </div>
+      <div class="modal-body modal-resultado-body">
+        <div class="resultado-icon">OK</div>
+        <p class="resultado-msg" id="resultado-msg"></p>
+        <div class="resultado-detalle" id="resultado-detalle"></div>
+        <div class="resultado-auditoria" id="resultado-auditoria"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary" id="btn-cerrar-resultado-footer">Cerrar</button>
+      </div>
     </div>
   </div>
-</div>
-  
+
+  <div id="modal-ver-detalle" class="modal hidden">
+    <div class="modal-content modal-detalle">
+      <div class="modal-header">
+        <h3>Detalle del Ticket</h3>
+        <button class="modal-close" id="btn-cerrar-ver">X</button>
+      </div>
+      <div class="modal-body modal-detalle-body">
+        <div class="detalle-grid">
+          <div class="detalle-item">
+            <span class="detalle-label">Folio SAT</span>
+            <span class="detalle-value folio-sat" id="det-folio-sat">—</span>
+          </div>
+          <div class="detalle-item">
+            <span class="detalle-label">Folio Ticket</span>
+            <span class="detalle-value" id="det-folio-fuera">—</span>
+          </div>
+          <div class="detalle-item">
+            <span class="detalle-label">Cliente</span>
+            <span class="detalle-value" id="det-cliente">—</span>
+          </div>
+          <div class="detalle-item">
+            <span class="detalle-label">Fecha Factura</span>
+            <span class="detalle-value" id="det-fecha">—</span>
+          </div>
+          <div class="detalle-item">
+            <span class="detalle-label">Cajero</span>
+            <span class="detalle-value" id="det-cajero">—</span>
+          </div>
+          <div class="detalle-item">
+            <span class="detalle-label">Forma de Pago</span>
+            <span class="detalle-value" id="det-forma-pago">—</span>
+          </div>
+          <div class="detalle-item">
+            <span class="detalle-label">Kilos Totales</span>
+            <span class="detalle-value" id="det-kilos">—</span>
+          </div>
+        </div>
+
+        <div class="detalle-total-bar">
+          <span class="detalle-total-label">TOTAL</span>
+          <span class="detalle-total-value" id="det-total">$0.00</span>
+        </div>
+
+        <h4 class="productos-title">Productos</h4>
+        <table class="tabla-productos">
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th>Cantidad</th>
+              <th>Precio</th>
+              <th>Importe</th>
+            </tr>
+          </thead>
+          <tbody id="det-productos-body">
+          </tbody>
+        </table>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary" id="btn-imprimir-desde-modal">Imprimir</button>
+        <button class="btn-outline" id="btn-cerrar-ver-footer">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script type="module" src="js/facturacion/main-facturacion.js"></script>
-  <!-- MODAL: Ver detalle de ticket -->
-<div id="modal-ver-detalle" class="modal hidden">
-  <div class="modal-content modal-detalle">
-    <div class="modal-header">
-      <h3>Detalle del Ticket</h3>
-      <button class="modal-close" id="btn-cerrar-ver">X</button>
-    </div>
-    <div class="modal-body modal-detalle-body">
-      <div class="detalle-grid">
-        <div class="detalle-item">
-          <span class="detalle-label">Folio SAT</span>
-          <span class="detalle-value folio-sat" id="det-folio-sat">—</span>
-        </div>
-        <div class="detalle-item">
-          <span class="detalle-label">Folio Fuera de Línea</span>
-          <span class="detalle-value" id="det-folio-fuera">—</span>
-        </div>
-        <div class="detalle-item">
-          <span class="detalle-label">Cliente</span>
-          <span class="detalle-value" id="det-cliente">—</span>
-        </div>
-        <div class="detalle-item">
-          <span class="detalle-label">Fecha Factura</span>
-          <span class="detalle-value" id="det-fecha">—</span>
-        </div>
-        <div class="detalle-item">
-          <span class="detalle-label">Cajero</span>
-          <span class="detalle-value" id="det-cajero">—</span>
-        </div>
-        <div class="detalle-item">
-          <span class="detalle-label">Forma de Pago</span>
-          <span class="detalle-value" id="det-forma-pago">—</span>
-        </div>
-        <div class="detalle-item">
-          <span class="detalle-label">Ticket Microsip</span>
-          <span class="detalle-value" id="det-ticket-microsip">—</span>
-        </div>
-        <div class="detalle-item">
-          <span class="detalle-label">Kilos Totales</span>
-          <span class="detalle-value" id="det-kilos">—</span>
-        </div>
-      </div>
-
-      <div class="detalle-total-bar">
-        <span class="detalle-total-label">TOTAL</span>
-        <span class="detalle-total-value" id="det-total">$0.00</span>
-      </div>
-
-      <h4 class="productos-title">Productos</h4>
-      <table class="tabla-productos">
-        <thead>
-          <tr>
-            <th>Producto</th>
-            <th>Cantidad</th>
-            <th>Precio</th>
-            <th>Importe</th>
-          </tr>
-        </thead>
-        <tbody id="det-productos-body">
-        </tbody>
-      </table>
-    </div>
-    <div class="modal-footer">
-      <button class="btn-primary" id="btn-imprimir-desde-modal">Imprimir</button>
-      <button class="btn-outline" id="btn-cerrar-ver-footer">Cerrar</button>
-    </div>
-  </div>
-</div>
 </body>
 </html>

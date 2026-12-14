@@ -944,3 +944,274 @@ tbody tr.selected {
 .btn-imprimir-lote:hover {
   background: #2e7d32;
 }
+/* Layout de Reportes */
+.reportes-layout {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.reportes-sidebar {
+  background: white;
+  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  position: sticky;
+  top: 24px;
+}
+
+.reportes-sidebar h3 {
+  font-size: 13px;
+  color: #1b5e20;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 12px;
+  margin-top: 20px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid #2e7d32;
+}
+
+.reportes-sidebar h3:first-child {
+  margin-top: 0;
+}
+
+.reporte-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.reporte-btn {
+  background: #f5f7f5;
+  border: 1px solid #e0e0e0;
+  padding: 10px 14px;
+  border-radius: 4px;
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  color: #333;
+  transition: all 0.2s;
+}
+
+.reporte-btn:hover {
+  background: #e8f5e9;
+  border-color: #2e7d32;
+}
+
+.reporte-btn.active {
+  background: #2e7d32;
+  color: white;
+  border-color: #2e7d32;
+}
+
+.filtro-group {
+  margin-bottom: 12px;
+}
+
+.filtro-group label {
+  display: block;
+  font-size: 11px;
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.filtro-group input,
+.filtro-group select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.btn-generar-reporte {
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px;
+}
+
+.btn-limpiar-rep {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  font-size: 12px;
+}
+
+/* Área principal de reportes */
+.reportes-main {
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  min-height: 500px;
+}
+
+.reporte-header {
+  background: #2e7d32;
+  color: white;
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: 8px 8px 0 0;
+}
+
+.reporte-header h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.reporte-acciones {
+  display: flex;
+  gap: 8px;
+}
+
+.reporte-acciones .btn-outline {
+  background: transparent;
+  color: white;
+  border-color: white;
+  padding: 6px 14px;
+  font-size: 12px;
+}
+
+.reporte-acciones .btn-outline:hover {
+  background: rgba(255,255,255,0.15);
+}
+
+.reporte-contenido {
+  padding: 24px;
+}
+
+.reporte-vacio {
+  text-align: center;
+  padding: 60px 20px;
+  color: #888;
+  font-size: 14px;
+}
+
+/* Tablas de reportes */
+.reporte-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-top: 16px;
+}
+
+.reporte-tabla th {
+  background: #f5f7f5;
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 600;
+  color: #555;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  border-bottom: 2px solid #e0e0e0;
+}
+
+.reporte-tabla td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.reporte-tabla tbody tr:hover {
+  background: #f9fbf9;
+}
+
+.reporte-tabla tfoot td {
+  background: #f5f7f5;
+  font-weight: 700;
+  border-top: 2px solid #2e7d32;
+  color: #1b5e20;
+}
+
+.reporte-tabla .num {
+  text-align: right;
+  font-family: 'Courier New', monospace;
+}
+
+.reporte-tabla .total-row {
+  background: #1b5e20 !important;
+  color: white;
+}
+
+.reporte-tabla .total-row td {
+  color: white;
+  font-weight: 700;
+}
+
+/* Reporte de factura SAT con detalle expandible */
+.factura-row {
+  cursor: pointer;
+  background: #f9fbf9;
+}
+
+.factura-row:hover {
+  background: #e8f5e9;
+}
+
+.factura-row td {
+  font-weight: 600;
+}
+
+.detalle-factura {
+  display: none;
+  background: white;
+}
+
+.detalle-factura.expandido {
+  display: table-row;
+}
+
+.detalle-factura td {
+  padding: 6px 12px 6px 32px;
+  font-size: 12px;
+  color: #555;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.detalle-factura .ticket-chip {
+  background: #fff8e1;
+  color: #f57c00;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-family: 'Courier New', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  margin-right: 8px;
+}
+
+/* Resumen KPI de reporte */
+.reporte-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.reporte-kpi {
+  background: #f5f7f5;
+  padding: 14px;
+  border-radius: 6px;
+  border-left: 4px solid #2e7d32;
+}
+
+.reporte-kpi .label {
+  font-size: 11px;
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.reporte-kpi .value {
+  font-size: 22px;
+  font-weight: 700;
+  color: #1b5e20;
+  font-family: 'Courier New', monospace;
+  margin-top: 4px;
+}

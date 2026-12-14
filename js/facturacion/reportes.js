@@ -15,7 +15,7 @@ export function aplicarFiltrosReporte(facturas, filtros) {
     if (filtros.mes && mes !== parseInt(filtros.mes)) return false;
     if (filtros.fechaDesde && fecha < new Date(filtros.fechaDesde)) return false;
     if (filtros.fechaHasta && fecha > new Date(filtros.fechaHasta + 'T23:59:59')) return false;
-    if (filtros.cliente && f.cliente !== filtros.cliente) return false;
+    if (filtros.cliente && !String(f.cliente).toLowerCase().includes(String(filtros.cliente).toLowerCase())) return false;
     if (filtros.formaPago && f.forma_pago !== filtros.formaPago) return false;
     if (filtros.estado) {
       const esFacturado = !!f.folio_fuera_de_linea;

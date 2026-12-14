@@ -118,8 +118,16 @@ function ocultarSpinner() {
   if (ov) ov.classList.add('hidden');
 }
 
+// Helper para evitar errores si un elemento no existe en el HTML
+function on(id, event, fn) {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener(event, fn);
+  else console.warn(`Configuracion: elemento no encontrado: ${id}`);
+}
+
 export function setupConfiguracion() {
-  document.getElementById('btn-exportar-json').addEventListener('click', () => {
+  // Exportar JSON
+  on('btn-exportar-json', 'click', () => {
     const data = { version:2, exportado:new Date().toISOString(), facturas:facturasCache, series:seriesCache };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)], {type:'application/json'}));
@@ -128,10 +136,13 @@ export function setupConfiguracion() {
     alert('Respaldo exportado');
   });
 
-  document.getElementById('btn-importar-json').addEventListener('click',
-    () => document.getElementById('file-json').click());
+  // Importar JSON
+  on('btn-importar-json', 'click', () => {
+    const fileInput = document.getElementById('file-json');
+    if (fileInput) fileInput.click();
+  });
 
-  document.getElementById('file-json').addEventListener('change', async (e) => {
+  on('file-json', 'change', async (e) => {
     const file = e.target.files[0]; if (!file) return;
     const reader = new FileReader();
     reader.onload = async (ev) => {
@@ -148,7 +159,8 @@ export function setupConfiguracion() {
     reader.readAsText(file); e.target.value = '';
   });
 
-  document.getElementById('btn-limpiar-auditoria').addEventListener('click', async () => {
+  // Borrar solo auditoría
+  on('btn-limpiar-auditoria', 'click', async () => {
     if (!confirm('¿Borrar solo el registro de auditoria? Los tickets y series se conservan.')) return;
     mostrarSpinner('Borrando auditoria...', '');
     await borrarAuditoria((p, t) => actualizarSpinner('Borrando auditoria...', `${p} de ${t} registros`));
@@ -157,7 +169,8 @@ export function setupConfiguracion() {
     await renderizarConfiguracion(facturasCache);
   });
 
-  document.getElementById('btn-limpiar-todo').addEventListener('click', async () => {
+  // Borrar todo
+  on('btn-limpiar-todo', 'click', async () => {
     const palabra = prompt('Para borrar TODO (tickets, folios, series y auditoria) escribe la palabra: BORRAR TODO');
     if (!palabra || palabra.trim().toUpperCase() !== 'BORRAR TODO') {
       alert('Confirmacion cancelada. No se escribio la palabra exacta.');

@@ -12,6 +12,7 @@ import {
   exportarReporteCSV,
   exportarReportePDF
 } from './reportes.js';
+import { renderizarConfiguracion, setupConfiguracion } from './configuracion.js';
 
 console.log('Modulo de Tickets iniciado');
 
@@ -188,6 +189,8 @@ document.getElementById('btn-cerrar-ver-footer').addEventListener('click', () =>
         '<div class="reporte-vacio">No hay datos que coincidan con los filtros seleccionados.</div>';
       reporteActual = null;
       return;
+        // Configuración
+  setupConfiguracion(facturas);
     }
 
     let reporte;
@@ -255,6 +258,9 @@ function switchTab(tabName) {
   document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
   document.getElementById(`tab-${tabName}`).classList.add('active');
 }
+  if (tabName === 'configuracion') {
+    renderizarConfiguracion(facturas);
+  }
 
 async function importarArchivo(file) {
   console.log(`Importando: ${file.name}`);

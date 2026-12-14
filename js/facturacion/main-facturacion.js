@@ -2,9 +2,6 @@
 import { procesarArchivoExcel } from './importador.js';
 import { validarDuplicados } from './validador.js';
 import { imprimirTicketIndividual, imprimirLote } from './impresor.js';
-import { procesarArchivoExcel } from './importador.js';
-import { validarDuplicados } from './validador.js';
-import { imprimirTicketIndividual, imprimirLote } from './impresor.js';
 import {
   aplicarFiltrosReporte,
   generarReporteFormaPago,

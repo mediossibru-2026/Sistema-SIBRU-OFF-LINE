@@ -123,24 +123,37 @@ export async function obtenerAuditoria() {
   return snap.docs.map(d => d.data());
 }
 
-export async function borrarTickets() {
+export async function borrarTickets(onProgress) {
   const base = getDb();
   const snap = await getDocs(collection(base, TICKETS));
   const docs = snap.docs;
+  const total = docs.length;
+  let procesados = 0;
   for (let i = 0; i < docs.length; i += 450) {
     const batch = writeBatch(base);
     docs.slice(i, i + 450).forEach(d => batch.delete(d.ref));
     await batch.commit();
+    procesados += Math.min(450, total - procesados);
+    if (onProgress) onProgress(procesados, total);
   }
 }
 
-export async function borrarAuditoria() {
+export async function borrarAuditoria(onProgress) {
   const base = getDb();
   const snap = await getDocs(collection(base, AUDITORIA));
   const docs = snap.docs;
+  const total = docs.length;
+  let procesados = 0;
   for (let i = 0; i < docs.length; i += 450) {
     const batch = writeBatch(base);
     docs.slice(i, i + 450).forEach(d => batch.delete(d.ref));
     await batch.commit();
+    procesados += Math.min(450, total - procesados);
+    if (onProgress) onProgress(procesados, total);
   }
+}
+
+export async function resetearSeries() {
+  const base = getDb();
+  await deleteDoc(doc(base, CONFIG, 'series'));
 }

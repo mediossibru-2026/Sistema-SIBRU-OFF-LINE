@@ -1505,3 +1505,43 @@ tbody tr.selected {
   border-radius: 3px;
 }
 .historial-vacio { text-align: center; padding: 30px; color: #888; font-size: 13px; }
+/* Chips de tickets en alertas de validacion */
+.validacion-texto { flex: 1; }
+.validacion-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.chip-ticket {
+  background: white;
+  border: 1px solid currentColor;
+  color: inherit;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-family: 'Courier New', monospace;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.chip-ticket:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  font-weight: 700;
+}
+
+/* Verificacion de montos en modal Ver */
+.verificacion-montos {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.verificacion-montos.error {
+  background: #ffebee;
+  color: #c62828;
+  border-left: 4px solid #c62828;
+}
+
+/* Modal Ver por encima del de validacion */
+#modal-ver-detalle { z-index: 1100; }

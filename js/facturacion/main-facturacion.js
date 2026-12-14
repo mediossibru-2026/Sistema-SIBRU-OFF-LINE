@@ -397,12 +397,14 @@ async function renderizarTabla(datos = null) {
 
 function actualizarSelectAll() {
   const cbs = document.querySelectorAll('.ticket-checkbox');
-  document.getElementById('select-all').checked = cbs.length > 0 && Array.from(cbs).every(c => c.checked);
+  const sel = document.getElementById('select-all');
+  if (sel) sel.checked = cbs.length > 0 && Array.from(cbs).every(c => c.checked);
 }
 
 function actualizarContadorSeleccionados() {
   const n = ticketsSeleccionados.size;
-  document.getElementById('selected-count').textContent = `${n} seleccionado${n !== 1 ? 's' : ''}`;
+  const el = document.getElementById('selected-count');
+  if (el) el.textContent = `${n} seleccionado${n !== 1 ? 's' : ''}`;
 }
 
 function actualizarTotales(datos) {

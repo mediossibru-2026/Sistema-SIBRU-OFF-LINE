@@ -14,7 +14,7 @@ import {
 import { renderizarConfiguracion, setupConfiguracion } from './configuracion.js';
 import {
   obtenerTickets, guardarTicketsLote, actualizarTickets,
-  reservarRangoFolios, obtenerSeries, registrarAuditoria
+  reservarRangoFolios, obtenerSeries, registrarAuditoria, setSerie
 } from './firestore-fact.js';
 
 const SERIES_MENSUALES = {
@@ -519,15 +519,20 @@ async function ejecutarAsignacion() {
   }
 }
 
-function cambiarSerie() {
+async function cambiarSerie() {
   const clave = claveActual();
-  const serie = prompt(`Ajustar contador de ${clave}. Ingresa el número del próximo folio:`, String(obtenerSeriesCache?.[clave] || 1));
-  if (serie && !isNaN(parseInt(serie))) {
-    import('./firestore-fact.js').then(m => m.setSerie(clave, parseInt(serie))).then(() => {
-      cargarConfiguracion();
-      alert(`Contador de ${clave} ajustado. Próximo folio: ${formatoFolio(clave, parseInt(serie))}`);
-    });
-  }
+  const series = await obtenerSeries();
+  const actual = series[clave] || 1;
+  const entrada = prompt(
+    `Ajustar contador de ${clave}.\nPróximo folio actual: ${formatoFolio(clave, actual)}\n\nIngresa el número del próximo folio:`,
+    String(actual)
+  );
+  if (entrada === null) return;
+  const numero = parseInt(entrada);
+  if (isNaN(numero) || numero < 1) { alert('Número inválido'); return; }
+  await setSerie(clave, numero);
+  await cargarConfiguracion();
+  alert(`Contador de ${clave} ajustado. Próximo folio: ${formatoFolio(clave, numero)}`);
 }
 
 function generarReporte() {

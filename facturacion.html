@@ -266,7 +266,8 @@
           <h3>Clientes Detectados</h3>
           <p class="config-desc">Clientes presentes en los tickets importados, con monto acumulado.</p>
           <div class="config-buscar">
-            <input type="text" id="cfg-buscar-cliente" placeholder="Buscar cliente...">
+            <input type="text" id="cfg-buscar-cliente" list="clientes-datalist-cfg" placeholder="Escribe para buscar...">
+            <datalist id="clientes-datalist-cfg"></datalist>
           </div>
           <table class="config-tabla">
             <thead>
@@ -274,6 +275,7 @@
             </thead>
             <tbody id="clientes-body"></tbody>
           </table>
+          <p class="config-desc" id="clientes-nota" style="margin-top:8px"></p>
         </div>
 
         <div class="config-card full">

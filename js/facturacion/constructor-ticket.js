@@ -38,8 +38,11 @@ export function construirTicket(ticket) {
   const caja = ticket.caja || 'CAJA01';
   const cajero = ticket.cajero || '—';
   const cliente = (ticket.cliente || 'Público en general').toUpperCase();
-  lineas.push({ tipo: 'left', texto: padRight(`Caja: ${caja}`, 16) + padRight(`Cajero: ${cajero}`, 16) });
-  lineas.push({ tipo: 'left', texto: `Cliente: ${cliente}` });
+  const cajaCorta = String(caja).length > 10 ? String(caja).substring(0, 8) + '..' : caja;
+  const cajeroCorto = String(cajero).length > 12 ? String(cajero).substring(0, 10) + '..' : cajero;
+  lineas.push({ tipo: 'left', texto: padRight(`Caja: ${cajaCorta}`, 16) + padRight(`Cajero: ${cajeroCorto}`, 16) });
+  const clienteTrunc = cliente.length > 28 ? cliente.substring(0, 26) + '..' : cliente;
+  lineas.push({ tipo: 'left', texto: `Cliente: ${clienteTrunc}` });
 
   // Separador
   lineas.push({ tipo: 'separator' });

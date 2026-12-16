@@ -725,7 +725,70 @@ function exportarCSV() {
   a.click();
 }
 
-function exportarPDF() { alert('Exportacion a PDF de tickets en desarrollo'); }
+function exportarPDF() {
+  if (facturas.length === 0) { alert('No hay tickets para exportar'); return; }
+  
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+  <title>Reporte de Tickets</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; font-size: 11px; }
+    h1 { color: #1b5e20; font-size: 18px; margin-bottom: 4px; }
+    .fecha { color: #666; font-size: 11px; margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    th { background: #2e7d32; color: white; padding: 8px; text-align: left; font-size: 10px; }
+    td { padding: 6px 8px; border-bottom: 1px solid #e0e0e0; }
+    tr:nth-child(even) { background: #f9fbf9; }
+    tfoot td { background: #f5f7f5; font-weight: bold; border-top: 2px solid #2e7d32; }
+    .num { text-align: right; font-family: 'Courier New', monospace; }
+  </style>
+</head>
+<body>
+  <h1>Reporte de Tickets - Grupo SIBRÜ</h1>
+  <div class="fecha">Generado: ${new Date().toLocaleString('es-MX')}</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Folio Ticket</th>
+        <th>Folio SAT</th>
+        <th>Cliente</th>
+        <th>Fecha</th>
+        <th>Forma Pago</th>
+        <th class="num">Total</th>
+        <th>Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${facturas.map(f => `
+        <tr>
+          <td>${f.folio_fuera_de_linea || 'Pendiente'}</td>
+          <td>${f.numero_factura}</td>
+          <td>${f.cliente}</td>
+          <td>${new Date(f.fecha_factura).toLocaleDateString('es-MX')}</td>
+          <td>${f.forma_pago}</td>
+          <td class="num">$${(f.total || 0).toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+          <td>${f.folio_fuera_de_linea ? 'Facturado' : 'Pendiente'}</td>
+        </tr>
+      `).join('')}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="5"><strong>Total (${facturas.length} tickets)</strong></td>
+        <td class="num"><strong>$${facturas.reduce((s, f) => s + (f.total || 0), 0).toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong></td>
+        <td></td>
+      </tr>
+    </tfoot>
+  </table>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank', 'width=900,height=700');
+  if (!win) { alert('Permite ventanas emergentes para exportar PDF'); return; }
+  win.document.write(html);
+  win.document.close();
+  setTimeout(() => { win.focus(); win.print(); }, 300);
+}
 
 async function imprimirSeleccionados() {
   const sel = facturas.filter(f => ticketsSeleccionados.has(ticketKey(f)) && f.folio_fuera_de_linea);

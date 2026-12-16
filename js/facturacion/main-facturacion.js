@@ -15,7 +15,7 @@ import { renderizarConfiguracion, setupConfiguracion } from './configuracion.js'
 import {
   obtenerTickets, guardarTicketsLote, actualizarTickets,
   reservarRangoFolios, obtenerSeries, registrarAuditoria, setSerie,
-  sincronizarDesdeFirestore, sincronizarHaciaFirestore, contarTicketsDB
+  registrarImportacion
 } from './firestore-fact.js';
 
 const SERIES_MENSUALES = {
@@ -95,29 +95,6 @@ function setupEventListeners() {
   });
 
   on('btn-asignar-folios', 'click', asignarFolios);
-  on('btn-refrescar', 'click', refrescarDesdeFirestore);
-  on('btn-subir-firestore', 'click', async () => {
-    if (!confirm('Subir todos los datos locales a Firestore? Esto actualizará el respaldo en la nube.')) return;
-    const ov = document.createElement('div');
-    ov.id = 'spinner-overlay';
-    ov.className = 'spinner-overlay';
-    ov.innerHTML = `
-      <div class="spinner"></div>
-      <div class="spinner-texto">Subiendo a Firestore...</div>
-      <div class="spinner-sub" id="spinner-sub">Preparando</div>
-    `;
-    document.body.appendChild(ov);
-    try {
-      const count = await sincronizarHaciaFirestore((p, t, msg) => {
-        document.getElementById('spinner-sub').textContent = `${msg} ${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')}`;
-      });
-      ov.remove();
-      alert(`${count} tickets subidos a Firestore.`);
-    } catch (e) {
-      ov.remove();
-      alert('Error al subir: ' + e.message);
-    }
-  });  
   on('btn-historial', 'click', abrirHistorial);
   on('btn-exportar-csv', 'click', exportarCSV);
   on('btn-exportar-pdf', 'click', exportarPDF);
@@ -227,60 +204,15 @@ function switchTab(tabName) {
   if (tabName === 'configuracion') renderizarConfiguracion(facturas);
 }
 
-async function refrescarDesdeFirestore() {
-  if (!confirm('Sincronizar con Firestore? Se descargarán los últimos cambios de la nube.')) return;
-  const ov = document.createElement('div');
-  ov.id = 'spinner-overlay';
-  ov.className = 'spinner-overlay';
-  ov.innerHTML = `
-    <div class="spinner"></div>
-    <div class="spinner-texto">Sincronizando con Firestore...</div>
-    <div class="spinner-sub" id="spinner-sub">Descargando</div>
-  `;
-  document.body.appendChild(ov);
-  try {
-    const resultado = await sincronizarDesdeFirestore((p, t, msg) => {
-      document.getElementById('spinner-sub').textContent = `${msg} ${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')}`;
-    });
-    ov.remove();
-    await cargarFacturas();
-    alert(`Sincronización completada: ${resultado.tickets} tickets.`);
-  } catch (e) {
-    ov.remove();
-    alert('Error al sincronizar: ' + e.message);
-  }
-}
-
 async function cargarFacturas() {
   try {
-    const count = await contarTicketsDB();
-    if (count === 0) {
-      // Primera vez: sincronizar desde Firestore
-      const ov = document.createElement('div');
-      ov.id = 'spinner-overlay';
-      ov.className = 'spinner-overlay';
-      ov.innerHTML = `
-        <div class="spinner"></div>
-        <div class="spinner-texto">Primera sincronización...</div>
-        <div class="spinner-sub" id="spinner-sub">Descargando desde Firestore</div>
-      `;
-      document.body.appendChild(ov);
-      
-      const resultado = await sincronizarDesdeFirestore((p, t, msg) => {
-        document.getElementById('spinner-sub').textContent = `${msg} ${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')}`;
-      });
-      
-      ov.remove();
-      alert(`Sincronización completada: ${resultado.tickets} tickets, ${resultado.auditoria} registros de auditoría.`);
-    }
-    
     facturas = await obtenerTickets();
     aplicarFiltros();
     actualizarKPIs();
     actualizarFiltroClientes();
   } catch (e) {
-    console.error('Error al cargar:', e);
-    alert('Error al cargar datos: ' + e.message);
+    console.error('Error al cargar de Firestore:', e);
+    alert('No se pudo cargar desde Firestore: ' + e.message);
   }
 }
 
@@ -324,7 +256,6 @@ async function importarArchivo(file) {
       await registrarImportacion({ archivo: file.name, cantidad: nuevas.length, usuario: 'admin@gruposibru.com' });
 
       ov.remove();
-      invalidarCache();
       await cargarFacturas();
       document.getElementById('ultima-importacion').textContent = new Date().toLocaleString('es-MX');
     }
@@ -368,7 +299,6 @@ async function procesarDuplicados(accion) {
     ov.remove();
   }
 
-  invalidarCache();
   await cargarFacturas();
   document.getElementById('ultima-importacion').textContent = new Date().toLocaleString('es-MX');
 }
@@ -512,6 +442,7 @@ async function abrirHistorial() {
   cont.innerHTML = '<div class="historial-vacio">Cargando desde Firestore...</div>';
   document.getElementById('modal-historial').classList.remove('hidden');
   try {
+    const { obtenerAuditoria, obtenerImportaciones } = await import('./firestore-fact.js');
     const [aud, imp] = await Promise.all([obtenerAuditoria(), obtenerImportaciones()]);
     if (aud.length === 0 && imp.length === 0) {
       cont.innerHTML = '<div class="historial-vacio">No hay importaciones ni asignaciones registradas.</div>';
@@ -615,14 +546,12 @@ function ejecutarValidacionPrevia(tickets) {
     v.push({ tipo:'ok', icono:'OK', mensaje:'Todos con fecha valida' });
   }
 
-  // Detectar folios SAT que ya tienen folios de sistema asignados en la base de datos
   const foliosSATSeleccionados = [...new Set(tickets.map(t => t.numero_factura))];
   const satsConFolioPrevio = foliosSATSeleccionados.filter(sat => {
-    // Buscar en TODA la base de datos (no solo la selección)
-    const ticketsExistentes = facturas.filter(f => 
-      f.numero_factura === sat && 
-      f.folio_fuera_de_linea && 
-      !tickets.includes(f) // Excluir los que estamos a punto de procesar
+    const ticketsExistentes = facturas.filter(f =>
+      f.numero_factura === sat &&
+      f.folio_fuera_de_linea &&
+      !tickets.includes(f)
     );
     return ticketsExistentes.length > 0;
   });
@@ -750,7 +679,6 @@ async function ejecutarAsignacion() {
       <div class="resultado-detalle-row"><span class="resultado-detalle-label">Monto total</span><span class="resultado-detalle-value">${formatMoneda(monto)}</span></div>`;
     document.getElementById('resultado-auditoria').innerHTML = `<strong>Registro de auditoria</strong>Fecha: ${new Date(ahora).toLocaleString('es-MX')}<br>Usuario: admin@gruposibru.com<br>Lotes: ${lotesAuditoria.length} serie(s)/año(s)`;
     document.getElementById('modal-resultado').classList.remove('hidden');
-    invalidarCache();
     await cargarFacturas();
   } catch (e) {
     console.error('Error asignacion:', e);
@@ -796,7 +724,6 @@ function exportarCSV() {
 
 function exportarPDF() {
   if (facturas.length === 0) { alert('No hay tickets para exportar'); return; }
-  
   const html = `<!DOCTYPE html>
 <html>
 <head>
@@ -851,7 +778,6 @@ function exportarPDF() {
   </table>
 </body>
 </html>`;
-
   const win = window.open('', '_blank', 'width=900,height=700');
   if (!win) { alert('Permite ventanas emergentes para exportar PDF'); return; }
   win.document.write(html);

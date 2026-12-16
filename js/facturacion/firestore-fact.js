@@ -209,3 +209,16 @@ export async function resetearSeries() {
   const base = getDb();
   await deleteDoc(doc(base, CONFIG, "series"));
 }
+const IMPORTACIONES = 'facturacion_importaciones';
+
+export async function registrarImportacion(datos) {
+  await setDoc(doc(collection(getDb(), IMPORTACIONES)), {
+    ...datos,
+    fecha: new Date().toISOString()
+  });
+}
+
+export async function obtenerImportaciones() {
+  const snap = await getDocs(collection(getDb(), IMPORTACIONES));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}

@@ -1,5 +1,5 @@
 // js/facturacion/configuracion.js
-import { obtenerSeries, setSerie, obtenerAuditoria, borrarTickets, borrarAuditoria, guardarTicketsLote, resetearSeries } from './firestore-fact.js';
+import { obtenerSeries, setSerie, obtenerAuditoria, borrarTickets, borrarAuditoria, borrarImportaciones, guardarTicketsLote, resetearSeries } from './firestore-fact.js';
 
 const MESES = { EN:'Enero', FE:'Febrero', MR:'Marzo', AB:'Abril', MY:'Mayo', JN:'Junio', JL:'Julio', AG:'Agosto', SP:'Septiembre', OC:'Octubre', NV:'Noviembre', DC:'Diciembre' };
 let facturasCache = [];
@@ -78,7 +78,6 @@ function renderizarClientes(facturas) {
   const listaCompleta = Object.entries(mapa).sort((a, b) => b[1].monto - a[1].monto);
   window._clientesLista = listaCompleta;
 
-  // Poblar datalist predictivo
   const dl = document.getElementById('clientes-datalist-cfg');
   if (dl) dl.innerHTML = listaCompleta.map(([c]) => `<option value="${c}">`).join('');
 
@@ -91,7 +90,6 @@ function renderizarClientes(facturas) {
   const nota = document.getElementById('clientes-nota');
   if (nota) nota.textContent = `Mostrando 10 de ${total} clientes. Usa el buscador para encontrar otros.`;
 
-  // Buscador predictivo + filtro en vivo (DENTRO de la funcion)
   const buscador = document.getElementById('cfg-buscar-cliente');
   if (buscador) {
     buscador.oninput = (e) => {
@@ -193,15 +191,17 @@ export function setupConfiguracion() {
   });
 
   on('btn-limpiar-todo', 'click', async () => {
-    const palabra = prompt('Para borrar TODO (tickets, folios, series y auditoria) escribe la palabra: BORRAR TODO');
+    const palabra = prompt('Para borrar TODO (tickets, folios, series, auditoria e importaciones) escribe la palabra: BORRAR TODO');
     if (!palabra || palabra.trim().toUpperCase() !== 'BORRAR TODO') {
       alert('Confirmacion cancelada. No se escribio la palabra exacta.');
       return;
     }
-    mostrarSpinner('Borrando tickets...', 'Preparando');
+    mostrarSpinner('Borrando...', 'Preparando');
     await borrarTickets((p, t) => actualizarSpinner('Borrando tickets...', `${p} de ${t}`));
     actualizarSpinner('Borrando auditoria...', '');
     await borrarAuditoria((p, t) => actualizarSpinner('Borrando auditoria...', `${p} de ${t}`));
+    actualizarSpinner('Borrando importaciones...', '');
+    await borrarImportaciones((p, t) => actualizarSpinner('Borrando importaciones...', `${p} de ${t}`));
     actualizarSpinner('Reiniciando series...', '');
     await resetearSeries();
     ocultarSpinner();

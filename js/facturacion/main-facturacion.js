@@ -15,7 +15,7 @@ import { renderizarConfiguracion, setupConfiguracion } from './configuracion.js'
 import {
   obtenerTickets, guardarTicketsLote, actualizarTickets,
   reservarRangoFolios, obtenerSeries, registrarAuditoria, setSerie,
-  invalidarCache, obtenerTimestampCache, registrarImportacion, obtenerImportaciones
+  sincronizarDesdeFirestore, sincronizarHaciaFirestore, contarTicketsDB
 } from './firestore-fact.js';
 
 const SERIES_MENSUALES = {
@@ -96,6 +96,28 @@ function setupEventListeners() {
 
   on('btn-asignar-folios', 'click', asignarFolios);
   on('btn-refrescar', 'click', refrescarDesdeFirestore);
+  on('btn-subir-firestore', 'click', async () => {
+    if (!confirm('Subir todos los datos locales a Firestore? Esto actualizará el respaldo en la nube.')) return;
+    const ov = document.createElement('div');
+    ov.id = 'spinner-overlay';
+    ov.className = 'spinner-overlay';
+    ov.innerHTML = `
+      <div class="spinner"></div>
+      <div class="spinner-texto">Subiendo a Firestore...</div>
+      <div class="spinner-sub" id="spinner-sub">Preparando</div>
+    `;
+    document.body.appendChild(ov);
+    try {
+      const count = await sincronizarHaciaFirestore((p, t, msg) => {
+        document.getElementById('spinner-sub').textContent = `${msg} ${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')}`;
+      });
+      ov.remove();
+      alert(`${count} tickets subidos a Firestore.`);
+    } catch (e) {
+      ov.remove();
+      alert('Error al subir: ' + e.message);
+    }
+  });  
   on('btn-historial', 'click', abrirHistorial);
   on('btn-exportar-csv', 'click', exportarCSV);
   on('btn-exportar-pdf', 'click', exportarPDF);
@@ -206,21 +228,23 @@ function switchTab(tabName) {
 }
 
 async function refrescarDesdeFirestore() {
-  if (!confirm('Refrescar datos desde Firestore? Se ignorara el cache local.')) return;
+  if (!confirm('Sincronizar con Firestore? Se descargarán los últimos cambios de la nube.')) return;
   const ov = document.createElement('div');
   ov.id = 'spinner-overlay';
   ov.className = 'spinner-overlay';
   ov.innerHTML = `
     <div class="spinner"></div>
     <div class="spinner-texto">Sincronizando con Firestore...</div>
-    <div class="spinner-sub">Leyendo documentos</div>
+    <div class="spinner-sub" id="spinner-sub">Descargando</div>
   `;
   document.body.appendChild(ov);
   try {
-    invalidarCache();
-    await cargarFacturas();
+    const resultado = await sincronizarDesdeFirestore((p, t, msg) => {
+      document.getElementById('spinner-sub').textContent = `${msg} ${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')}`;
+    });
     ov.remove();
-    alert('Datos sincronizados correctamente');
+    await cargarFacturas();
+    alert(`Sincronización completada: ${resultado.tickets} tickets.`);
   } catch (e) {
     ov.remove();
     alert('Error al sincronizar: ' + e.message);
@@ -229,18 +253,34 @@ async function refrescarDesdeFirestore() {
 
 async function cargarFacturas() {
   try {
+    const count = await contarTicketsDB();
+    if (count === 0) {
+      // Primera vez: sincronizar desde Firestore
+      const ov = document.createElement('div');
+      ov.id = 'spinner-overlay';
+      ov.className = 'spinner-overlay';
+      ov.innerHTML = `
+        <div class="spinner"></div>
+        <div class="spinner-texto">Primera sincronización...</div>
+        <div class="spinner-sub" id="spinner-sub">Descargando desde Firestore</div>
+      `;
+      document.body.appendChild(ov);
+      
+      const resultado = await sincronizarDesdeFirestore((p, t, msg) => {
+        document.getElementById('spinner-sub').textContent = `${msg} ${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')}`;
+      });
+      
+      ov.remove();
+      alert(`Sincronización completada: ${resultado.tickets} tickets, ${resultado.auditoria} registros de auditoría.`);
+    }
+    
     facturas = await obtenerTickets();
     aplicarFiltros();
     actualizarKPIs();
     actualizarFiltroClientes();
-    const ts = obtenerTimestampCache();
-    if (ts) {
-      const info = document.getElementById('ultima-importacion');
-      if (info) info.textContent = 'Cache: ' + new Date(ts).toLocaleString('es-MX');
-    }
   } catch (e) {
-    console.error('Error al cargar de Firestore:', e);
-    alert('No se pudo cargar desde Firestore: ' + e.message);
+    console.error('Error al cargar:', e);
+    alert('Error al cargar datos: ' + e.message);
   }
 }
 

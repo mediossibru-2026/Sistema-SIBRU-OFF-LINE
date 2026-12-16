@@ -1,11 +1,10 @@
 // js/facturacion/constructor-ticket.js
-// Construye el ticket en formato exacto de 80mm (32 caracteres por línea)
+// Construye el ticket en formato exacto de 80mm (32 caracteres por linea)
 
 const ANCHO = 32;
 const LOGO_URL = 'https://res.cloudinary.com/sdhnyr5e/image/upload/v1797431518/logo2026.png';
 const URL_FACTURACION = 'https://gruposibru.facturadorenlinea.com/';
 
-// Formato de número con separador de miles: 10075.5 -> "10,075.50"
 function fmt(n) {
   const num = Number(n) || 0;
   return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -17,7 +16,7 @@ export function construirTicket(ticket) {
   // Logo
   lineas.push({ tipo: 'logo' });
 
-  // Encabezado empresa (en negritas)
+  // Encabezado empresa (negritas)
   lineas.push({ tipo: 'bold-center', texto: '*** GRUPO SIBRÜ***' });
   lineas.push({ tipo: 'bold-center', texto: 'Av. Morelos SN Local 1,Centro' });
   lineas.push({ tipo: 'bold-center', texto: 'Urbano, Cuautitlán Izcalli' });
@@ -34,37 +33,35 @@ export function construirTicket(ticket) {
   // Separador
   lineas.push({ tipo: 'separator' });
 
-  // Caja, cajero, cliente
+  // Caja, cajero
   const caja = ticket.caja || 'CAJA01';
   const cajero = ticket.cajero || '—';
+  lineas.push({ tipo: 'left', texto: padRight(`Caja: ${caja}`, 16) + padRight(`Cajero: ${cajero}`, 16) });
+
+  // Cliente en negritas
   const cliente = (ticket.cliente || 'Público en general').toUpperCase();
-  const cajaCorta = String(caja).length > 10 ? String(caja).substring(0, 8) + '..' : caja;
-  const cajeroCorto = String(cajero).length > 12 ? String(cajero).substring(0, 10) + '..' : cajero;
-  lineas.push({ tipo: 'left', texto: padRight(`Caja: ${cajaCorta}`, 16) + padRight(`Cajero: ${cajeroCorto}`, 16) });
-  const clienteTrunc = cliente.length > 28 ? cliente.substring(0, 26) + '..' : cliente;
-  lineas.push({ tipo: 'left', texto: `Cliente: ${clienteTrunc}` });
+  const clienteTrunc = cliente.length > 24 ? cliente.substring(0, 22) + '..' : cliente;
+  lineas.push({ tipo: 'cliente', valor: clienteTrunc });
 
   // Separador
   lineas.push({ tipo: 'separator' });
 
-  // Encabezados de productos: 7 + 11 + 7 + 7 = 32
+  // Encabezados de productos
   lineas.push({ tipo: 'left', texto: padRight('CANT.', 7) + padRight('DESCRIP.', 11) + padRight('PRECIO', 7) + padLeft('IMPORTE', 7) });
 
-  // Productos en 2 líneas cada uno
+  // Productos en 2 lineas cada uno
   ticket.productos.forEach(p => {
     const nombre = truncar(p.nombre, 18);
     const importe = fmt(p.subtotal);
     const cantidad = p.cantidad.toFixed(4);
     const precio = fmt(p.precio);
-
-    // Línea 1: nombre + importe
     lineas.push({ tipo: 'left', texto: padRight(nombre, 18) + padLeft(importe, 14) });
-    // Línea 2: cantidad + precio
     lineas.push({ tipo: 'left', texto: '  ' + padRight(cantidad, 14) + padLeft(precio, 16) });
   });
 
-  // Kilos totales (solo si aplica)
+  // Kilos totales (solo si aplica) con espaciado extra
   if (ticket.kilos_totales && ticket.kilos_totales > 0) {
+    lineas.push({ tipo: 'left', texto: '' });
     lineas.push({ tipo: 'left', texto: '' });
     lineas.push({ tipo: 'bold', texto: padRight('KILOS TOTALES:', 20) + padLeft(fmt(ticket.kilos_totales), 12) });
   }
@@ -75,8 +72,8 @@ export function construirTicket(ticket) {
   // Total
   lineas.push({ tipo: 'left', texto: padLeft('TOTAL', 20) + padLeft('$' + fmt(ticket.total), 12) });
 
-  // Formas de pago
-  lineas.push({ tipo: 'center', texto: '--FORMA DE COBRO--' });
+  // Forma de cobro con guiones largos
+  lineas.push({ tipo: 'center', texto: '----------FORMA DE COBRO----------' });
 
   const formasPago = agruparPorFormaPago(ticket);
   Object.entries(formasPago).forEach(([fp, monto]) => {
@@ -95,13 +92,11 @@ export function construirTicket(ticket) {
 
 function agruparPorFormaPago(ticket) {
   const grupos = {};
-
   ticket.productos.forEach(p => {
     const fp = p.forma_pago || ticket.forma_pago || 'Efectivo';
     if (!grupos[fp]) grupos[fp] = 0;
     grupos[fp] += p.subtotal;
   });
-
   return grupos;
 }
 
@@ -127,6 +122,9 @@ export function generarHTMLTicket(ticket, qrDataURL) {
       case 'logo':
         html += `<div class="t-logo"><img src="${LOGO_URL}" alt="SIBRÜ"></div>`;
         break;
+      case 'center':
+        html += `<div class="t-line t-center">${escaparHTML(l.texto)}</div>`;
+        break;
       case 'bold-center':
         html += `<div class="t-line t-center t-bold">${escaparHTML(l.texto)}</div>`;
         break;
@@ -135,6 +133,9 @@ export function generarHTMLTicket(ticket, qrDataURL) {
         break;
       case 'bold':
         html += `<div class="t-line t-bold">${escaparHTML(l.texto)}</div>`;
+        break;
+      case 'cliente':
+        html += `<div class="t-line">Cliente: <strong>${escaparHTML(l.valor)}</strong></div>`;
         break;
       case 'separator':
         html += `<div class="t-line">--------------------------------</div>`;

@@ -15,7 +15,7 @@ import { renderizarConfiguracion, setupConfiguracion } from './configuracion.js'
 import {
   obtenerTickets, guardarTicketsLote, actualizarTickets,
   reservarRangoFolios, obtenerSeries, registrarAuditoria, setSerie,
-  invalidarCache, obtenerTimestampCache
+  invalidarCache, obtenerTimestampCache, registrarImportacion, obtenerImportaciones
 } from './firestore-fact.js';
 
 const SERIES_MENSUALES = {
@@ -281,11 +281,13 @@ async function importarArchivo(file) {
         document.getElementById('spinner-sub').textContent = `${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')} tickets`;
       });
 
+      await registrarImportacion({ archivo: file.name, cantidad: nuevas.length, usuario: 'admin@gruposibru.com' });
+
       ov.remove();
-  invalidarCache();
-  await cargarFacturas();
-  document.getElementById('ultima-importacion').textContent = new Date().toLocaleString('es-MX');
-}
+      invalidarCache();
+      await cargarFacturas();
+      document.getElementById('ultima-importacion').textContent = new Date().toLocaleString('es-MX');
+    }
   } catch (error) {
     const ov = document.getElementById('spinner-overlay');
     if (ov) ov.remove();
@@ -321,9 +323,12 @@ async function procesarDuplicados(accion) {
       document.getElementById('spinner-sub').textContent = `${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')} tickets`;
     });
 
+    await registrarImportacion({ archivo: 're-importacion', cantidad: aGuardar.length, usuario: 'admin@gruposibru.com' });
+
     ov.remove();
   }
 
+  invalidarCache();
   await cargarFacturas();
   document.getElementById('ultima-importacion').textContent = new Date().toLocaleString('es-MX');
 }
@@ -467,13 +472,37 @@ async function abrirHistorial() {
   cont.innerHTML = '<div class="historial-vacio">Cargando desde Firestore...</div>';
   document.getElementById('modal-historial').classList.remove('hidden');
   try {
-    const aud = await obtenerAuditoria();
-    if (aud.length === 0) {
+    const [aud, imp] = await Promise.all([obtenerAuditoria(), obtenerImportaciones()]);
+    if (aud.length === 0 && imp.length === 0) {
       cont.innerHTML = '<div class="historial-vacio">No hay importaciones ni asignaciones registradas.</div>';
       return;
     }
-    const orden = aud.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+    const audOrden = aud.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+    const impOrden = imp.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
     cont.innerHTML = `
+      <h4 style="margin-top:16px;color:#1b5e20">Importaciones de Excel</h4>
+      <table class="historial-tabla">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Archivo</th>
+            <th class="num">Tickets</th>
+            <th>Usuario</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${impOrden.length ? impOrden.map(i => `
+            <tr>
+              <td>${new Date(i.fecha).toLocaleString('es-MX')}</td>
+              <td>${i.archivo}</td>
+              <td class="num">${i.cantidad}</td>
+              <td>${i.usuario}</td>
+            </tr>
+          `).join('') : '<tr><td colspan="4" style="text-align:center;color:#888">Sin importaciones</td></tr>'}
+        </tbody>
+      </table>
+
+      <h4 style="margin-top:24px;color:#1b5e20">Asignación de Folios</h4>
       <table class="historial-tabla">
         <thead>
           <tr>
@@ -486,7 +515,7 @@ async function abrirHistorial() {
           </tr>
         </thead>
         <tbody>
-          ${orden.map(a => `
+          ${audOrden.length ? audOrden.map(a => `
             <tr>
               <td>${new Date(a.fecha).toLocaleString('es-MX')}</td>
               <td><strong>${a.serie}</strong></td>
@@ -495,7 +524,7 @@ async function abrirHistorial() {
               <td class="num">${formatMoneda(a.montoTotal)}</td>
               <td>${a.usuario}</td>
             </tr>
-          `).join('')}
+          `).join('') : '<tr><td colspan="6" style="text-align:center;color:#888">Sin asignaciones</td></tr>'}
         </tbody>
       </table>
     `;

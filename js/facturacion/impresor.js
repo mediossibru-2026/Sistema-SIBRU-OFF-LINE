@@ -1,5 +1,5 @@
 // js/facturacion/impresor.js
-// Abre ventana de impresión con formato de ticket térmico 80mm
+// Abre ventana de impresion con formato de ticket termico 80mm
 
 import { generarHTMLTicket } from './constructor-ticket.js';
 import { generarQRDataURL } from './generador-qr.js';
@@ -10,7 +10,7 @@ const CSS_TICKET = `
 body {
   font-family: 'Courier New', Courier, monospace;
   font-size: 11pt;
-  width: 80 mm;
+  width: 80mm;
   margin: 0 auto;
   padding: 3mm;
   background: white;
@@ -20,7 +20,7 @@ body {
 .t-logo img { max-width: 80mm; max-height: 34mm; }
 .t-line {
   white-space: pre;
-  line-height: 1.3;
+  line-height: 1.6;
   font-size: 11pt;
   letter-spacing: 0;
 }

@@ -1,9 +1,19 @@
 // js/facturacion/firestore-fact.js
+// Capa de sincronización: IndexedDB (principal) + Firebase (respaldo)
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import {
   getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc,
-  deleteDoc, writeBatch, increment, query, where, runTransaction
+  deleteDoc, writeBatch, runTransaction
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+import {
+  obtenerTicketsDB, guardarTicketsDB, actualizarTicketsDB,
+  obtenerSeriesDB, setSerieDB, resetearSeriesDB,
+  registrarAuditoriaDB, obtenerAuditoriaDB, borrarAuditoriaDB,
+  registrarImportacionDB, obtenerImportacionesDB,
+  obtenerLastSync, setLastSync, borrarTicketsDB, limpiarTodoDB, contarTicketsDB
+} from './indexeddb.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyCsBT0lJ5671p_EOkQbkg5ZJu4rrsmqOuk",
@@ -15,7 +25,6 @@ const firebaseConfig = {
 };
 
 let db = null;
-
 function getDb() {
   if (db) return db;
   const app = initializeApp(firebaseConfig);
@@ -30,26 +39,92 @@ const IMPORTACIONES = "facturacion_importaciones";
 
 function ticketId(t) { return `${t.numero_factura}_${t.ticket_microsip}`; }
 
+// ============ LECTURAS (siempre desde IndexedDB) ============
+
 export async function obtenerTickets() {
-  const snap = await getDocs(collection(getDb(), TICKETS));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  return await obtenerTicketsDB();
 }
 
-export async function guardarTicketsLote(tickets, onProgress) {
+export async function obtenerSeries() {
+  return await obtenerSeriesDB();
+}
+
+export async function obtenerAuditoria() {
+  return await obtenerAuditoriaDB();
+}
+
+export async function obtenerImportaciones() {
+  return await obtenerImportacionesDB();
+}
+
+// ============ SINCRONIZACIÓN FIREBASE → INDEXEDDB ============
+
+export async function sincronizarDesdeFirebase(onProgress) {
   const base = getDb();
-  let escritos = 0;
-  const total = tickets.length;
-  for (let i = 0; i < tickets.length; i += 450) {
-    const chunk = tickets.slice(i, i + 450);
+  
+  // Descargar tickets en lotes de 20,000
+  const snap = await getDocs(collection(base, TICKETS));
+  const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  
+  if (onProgress) onProgress(0, docs.length, 'Descargando tickets...');
+  
+  // Guardar en IndexedDB en lotes de 20,000
+  for (let i = 0; i < docs.length; i += 20000) {
+    const lote = docs.slice(i, i + 20000);
+    await guardarTicketsDB(lote);
+    if (onProgress) onProgress(Math.min(i + 20000, docs.length), docs.length, 'Guardando en IndexedDB...');
+  }
+  
+  // Descargar series
+  const seriesSnap = await getDoc(doc(base, CONFIG, 'series'));
+  if (seriesSnap.exists()) {
+    for (const [clave, valor] of Object.entries(seriesSnap.data())) {
+      await setSerieDB(clave, valor);
+    }
+  }
+  
+  // Descargar auditoría
+  const audSnap = await getDocs(collection(base, AUDITORIA));
+  for (const d of audSnap.docs) {
+    await registrarAuditoriaDB(d.data());
+  }
+  
+  // Descargar importaciones
+  const impSnap = await getDocs(collection(base, IMPORTACIONES));
+  for (const d of impSnap.docs) {
+    await registrarImportacionDB(d.data());
+  }
+  
+  await setLastSync(new Date().toISOString());
+  
+  return {
+    tickets: docs.length,
+    series: seriesSnap.exists() ? Object.keys(seriesSnap.data()).length : 0,
+    auditoria: audSnap.size,
+    importaciones: impSnap.size
+  };
+}
+
+// ============ SINCRONIZACIÓN INDEXEDDB → FIREBASE ============
+
+export async function sincronizarHaciaFirebase(onProgress) {
+  const base = getDb();
+  const tickets = await obtenerTicketsDB();
+  
+  if (onProgress) onProgress(0, tickets.length, 'Subiendo tickets...');
+  
+  // Subir en lotes de 20,000 (límite de escrituras Firebase)
+  for (let i = 0; i < tickets.length; i += 20000) {
+    const lote = tickets.slice(i, i + 20000);
     const batch = writeBatch(base);
-    chunk.forEach(t => {
-      batch.set(doc(base, TICKETS, ticketId(t)), {
+    lote.forEach(t => {
+      batch.set(doc(base, TICKETS, t.id), {
         numero_factura: t.numero_factura,
         ticket_microsip: t.ticket_microsip,
         cliente: t.cliente,
         fecha_factura: t.fecha_factura,
-        cajero: t.cajero || "",
-        caja: t.caja || "CAJA01",
+        cajero: t.cajero || '',
+        caja: t.caja || 'CAJA01',
         productos: t.productos,
         formas_pago: t.formas_pago,
         forma_pago: t.forma_pago,
@@ -58,28 +133,83 @@ export async function guardarTicketsLote(tickets, onProgress) {
         total: t.total,
         kilos_totales: t.kilos_totales,
         folio_fuera_de_linea: t.folio_fuera_de_linea || null,
-        estado: t.estado || "pendiente_folio",
-        fecha_importacion: t.fecha_importacion || new Date().toISOString(),
-        fecha_asignacion_folio: t.fecha_asignacion_folio || null
+        estado: t.estado || 'pendiente_folio',
+        fecha_importacion: t.fecha_importacion,
+        fecha_asignacion_folio: t.fecha_asignacion_folio,
+        fecha_modificacion: t.fecha_modificacion
       });
     });
     await batch.commit();
-    escritos += chunk.length;
-    if (onProgress) onProgress(escritos, total);
+    if (onProgress) onProgress(Math.min(i + 20000, tickets.length), tickets.length, 'Subiendo tickets...');
   }
-  return escritos;
+  
+  // Subir series
+  const series = await obtenerSeriesDB();
+  if (Object.keys(series).length > 0) {
+    await setDoc(doc(base, CONFIG, 'series'), series, { merge: true });
+  }
+  
+  await setLastSync(new Date().toISOString());
+  
+  return tickets.length;
+}
+
+// ============ ESCRITURAS (IndexedDB + Firebase) ============
+
+export async function guardarTicketsLote(tickets, onProgress) {
+  // 1. Guardar en IndexedDB (inmediato)
+  const count = await guardarTicketsDB(tickets);
+  
+  // 2. Guardar en Firebase (en lotes de 20,000)
+  const base = getDb();
+  const total = tickets.length;
+  for (let i = 0; i < total; i += 20000) {
+    const lote = tickets.slice(i, i + 20000);
+    const batch = writeBatch(base);
+    lote.forEach(t => {
+      batch.set(doc(base, TICKETS, ticketId(t)), {
+        numero_factura: t.numero_factura,
+        ticket_microsip: t.ticket_microsip,
+        cliente: t.cliente,
+        fecha_factura: t.fecha_factura,
+        cajero: t.cajero || '',
+        caja: t.caja || 'CAJA01',
+        productos: t.productos,
+        formas_pago: t.formas_pago,
+        forma_pago: t.forma_pago,
+        subtotal: t.subtotal,
+        iva: t.iva,
+        total: t.total,
+        kilos_totales: t.kilos_totales,
+        folio_fuera_de_linea: t.folio_fuera_de_linea || null,
+        estado: t.estado || 'pendiente_folio',
+        fecha_importacion: t.fecha_importacion || new Date().toISOString(),
+        fecha_asignacion_folio: t.fecha_asignacion_folio || null,
+        fecha_modificacion: new Date().toISOString()
+      });
+    });
+    await batch.commit();
+    if (onProgress) onProgress(Math.min(i + 20000, total), total);
+  }
+  
+  return count;
 }
 
 export async function actualizarTickets(tickets) {
+  // 1. IndexedDB
+  await actualizarTicketsDB(tickets);
+  
+  // 2. Firebase
   const base = getDb();
-  for (let i = 0; i < tickets.length; i += 450) {
-    const chunk = tickets.slice(i, i + 450);
+  for (let i = 0; i < tickets.length; i += 20000) {
+    const lote = tickets.slice(i, i + 20000);
     const batch = writeBatch(base);
-    chunk.forEach(t => {
+    lote.forEach(t => {
       batch.update(doc(base, TICKETS, ticketId(t)), {
         folio_fuera_de_linea: t.folio_fuera_de_linea,
-        estado: "facturado",
-        fecha_asignacion_folio: t.fecha_asignacion_folio
+        estado: 'facturado',
+        fecha_asignacion_folio: t.fecha_asignacion_folio,
+        fecha_modificacion: new Date().toISOString()
       });
     });
     await batch.commit();
@@ -88,7 +218,7 @@ export async function actualizarTickets(tickets) {
 
 export async function reservarRangoFolios(serie, cantidad) {
   const base = getDb();
-  const ref = doc(base, CONFIG, "series");
+  const ref = doc(base, CONFIG, 'series');
   return await runTransaction(base, async (tx) => {
     const snap = await tx.get(ref);
     const actual = snap.exists() && snap.data()[serie] ? snap.data()[serie] : 1;
@@ -97,67 +227,55 @@ export async function reservarRangoFolios(serie, cantidad) {
   });
 }
 
-export async function obtenerSeries() {
-  const snap = await getDoc(doc(getDb(), CONFIG, "series"));
-  if (!snap.exists()) return {};
-  return snap.data();
-}
-
 export async function setSerie(serie, numero) {
+  await setSerieDB(serie, numero);
   const base = getDb();
-  const ref = doc(base, CONFIG, "series");
-  const data = {};
-  data[serie] = numero;
-  await setDoc(ref, data, { merge: true });
+  const ref = doc(base, CONFIG, 'series');
+  await setDoc(ref, { [serie]: numero }, { merge: true });
 }
 
 export async function registrarAuditoria(lote) {
-  await setDoc(doc(collection(getDb(), AUDITORIA)), lote);
-}
-
-export async function obtenerAuditoria() {
-  const snap = await getDocs(collection(getDb(), AUDITORIA));
-  return snap.docs.map(d => d.data());
+  await registrarAuditoriaDB(lote);
+  const base = getDb();
+  await setDoc(doc(collection(base, AUDITORIA)), lote);
 }
 
 export async function registrarImportacion(datos) {
-  await setDoc(doc(collection(getDb(), IMPORTACIONES)), {
-    ...datos,
-    fecha: new Date().toISOString()
-  });
+  await registrarImportacionDB(datos);
+  const base = getDb();
+  await setDoc(doc(collection(base, IMPORTACIONES)), { ...datos, fecha: new Date().toISOString() });
 }
 
-export async function obtenerImportaciones() {
-  const snap = await getDocs(collection(getDb(), IMPORTACIONES));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-}
+// ============ BORRADOS ============
 
 export async function borrarTickets(onProgress) {
+  await borrarTicketsDB();
   const base = getDb();
   const snap = await getDocs(collection(base, TICKETS));
   const docs = snap.docs;
   const total = docs.length;
   let procesados = 0;
-  for (let i = 0; i < docs.length; i += 450) {
+  for (let i = 0; i < docs.length; i += 20000) {
     const batch = writeBatch(base);
-    docs.slice(i, i + 450).forEach(d => batch.delete(d.ref));
+    docs.slice(i, i + 20000).forEach(d => batch.delete(d.ref));
     await batch.commit();
-    procesados += Math.min(450, total - procesados);
+    procesados += Math.min(20000, total - procesados);
     if (onProgress) onProgress(procesados, total);
   }
 }
 
 export async function borrarAuditoria(onProgress) {
+  await borrarAuditoriaDB();
   const base = getDb();
   const snap = await getDocs(collection(base, AUDITORIA));
   const docs = snap.docs;
   const total = docs.length;
   let procesados = 0;
-  for (let i = 0; i < docs.length; i += 450) {
+  for (let i = 0; i < docs.length; i += 20000) {
     const batch = writeBatch(base);
-    docs.slice(i, i + 450).forEach(d => batch.delete(d.ref));
+    docs.slice(i, i + 20000).forEach(d => batch.delete(d.ref));
     await batch.commit();
-    procesados += Math.min(450, total - procesados);
+    procesados += Math.min(20000, total - procesados);
     if (onProgress) onProgress(procesados, total);
   }
 }
@@ -168,16 +286,32 @@ export async function borrarImportaciones(onProgress) {
   const docs = snap.docs;
   const total = docs.length;
   let procesados = 0;
-  for (let i = 0; i < docs.length; i += 450) {
+  for (let i = 0; i < docs.length; i += 20000) {
     const batch = writeBatch(base);
-    docs.slice(i, i + 450).forEach(d => batch.delete(d.ref));
+    docs.slice(i, i + 20000).forEach(d => batch.delete(d.ref));
     await batch.commit();
-    procesados += Math.min(450, total - procesados);
+    procesados += Math.min(20000, total - procesados);
     if (onProgress) onProgress(procesados, total);
   }
 }
 
 export async function resetearSeries() {
+  await resetearSeriesDB();
   const base = getDb();
-  await deleteDoc(doc(base, CONFIG, "series"));
+  await deleteDoc(doc(base, CONFIG, 'series'));
+}
+
+// ============ UTILIDADES ============
+
+export async function contarTickets() {
+  return await contarTicketsDB();
+}
+
+export function invalidarCache() {
+  // Ya no aplica — IndexedDB reemplaza el caché
+  console.log('Cache obsoleto: usando IndexedDB');
+}
+
+export function obtenerTimestampCache() {
+  return null; // Ya no aplica
 }

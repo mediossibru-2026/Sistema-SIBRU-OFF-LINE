@@ -37,6 +37,32 @@ const CONFIG = "facturacion_config";
 const AUDITORIA = "facturacion_auditoria";
 const IMPORTACIONES = "facturacion_importaciones";
 
+// Límite duro de Firestore: 500 operaciones por batch
+const LOTE = 500;
+
+function normalizarTicket(t) {
+  return {
+    numero_factura: t.numero_factura || '',
+    ticket_microsip: t.ticket_microsip || '',
+    cliente: t.cliente || '',
+    fecha_factura: t.fecha_factura || '',
+    cajero: t.cajero || '',
+    caja: t.caja || 'CAJA01',
+    productos: t.productos || [],
+    formas_pago: t.formas_pago || {},
+    forma_pago: t.forma_pago || '',
+    subtotal: t.subtotal || 0,
+    iva: t.iva || 0,
+    total: t.total || 0,
+    kilos_totales: t.kilos_totales || 0,
+    folio_fuera_de_linea: t.folio_fuera_de_linea || null,
+    estado: t.estado || 'pendiente_folio',
+    fecha_importacion: t.fecha_importacion || null,
+    fecha_asignacion_folio: t.fecha_asignacion_folio || null,
+    fecha_modificacion: t.fecha_modificacion || null
+  };
+}
+
 function ticketId(t) { return `${t.numero_factura}_${t.ticket_microsip}`; }
 
 // ============ LECTURAS (siempre desde IndexedDB) ============
@@ -61,42 +87,37 @@ export async function obtenerImportaciones() {
 
 export async function sincronizarDesdeFirebase(onProgress) {
   const base = getDb();
-  
-  // Descargar tickets
+
   const snap = await getDocs(collection(base, TICKETS));
   const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  
+
   if (onProgress) onProgress(0, docs.length, 'Descargando tickets...');
-  
-  // Guardar en IndexedDB en lotes de 5,000
+
   for (let i = 0; i < docs.length; i += 5000) {
     const lote = docs.slice(i, i + 5000);
     await guardarTicketsDB(lote);
     if (onProgress) onProgress(Math.min(i + 5000, docs.length), docs.length, 'Guardando en IndexedDB...');
   }
-  
-  // Descargar series
+
   const seriesSnap = await getDoc(doc(base, CONFIG, 'series'));
   if (seriesSnap.exists()) {
     for (const [clave, valor] of Object.entries(seriesSnap.data())) {
       await setSerieDB(clave, valor);
     }
   }
-  
-  // Descargar auditoría
+
   const audSnap = await getDocs(collection(base, AUDITORIA));
   for (const d of audSnap.docs) {
     await registrarAuditoriaDB(d.data());
   }
-  
-  // Descargar importaciones
+
   const impSnap = await getDocs(collection(base, IMPORTACIONES));
   for (const d of impSnap.docs) {
     await registrarImportacionDB(d.data());
   }
-  
+
   await setLastSync(new Date().toISOString());
-  
+
   return {
     tickets: docs.length,
     series: seriesSnap.exists() ? Object.keys(seriesSnap.data()).length : 0,
@@ -110,99 +131,58 @@ export async function sincronizarDesdeFirebase(onProgress) {
 export async function sincronizarHaciaFirebase(onProgress) {
   const base = getDb();
   const tickets = await obtenerTicketsDB();
-  
-  if (onProgress) onProgress(0, tickets.length, 'Subiendo tickets...');
-  
-  // Subir en lotes de 5,000 (límite de payload Firebase: 18 MB)
-  for (let i = 0; i < tickets.length; i += 5000) {
-    const lote = tickets.slice(i, i + 5000);
+  const total = tickets.length;
+
+  if (onProgress) onProgress(0, total, 'Subiendo tickets...');
+
+  for (let i = 0; i < total; i += LOTE) {
+    const lote = tickets.slice(i, i + LOTE);
     const batch = writeBatch(base);
     lote.forEach(t => {
-      batch.set(doc(base, TICKETS, t.id), {
-        numero_factura: t.numero_factura,
-        ticket_microsip: t.ticket_microsip,
-        cliente: t.cliente,
-        fecha_factura: t.fecha_factura,
-        cajero: t.cajero || '',
-        caja: t.caja || 'CAJA01',
-        productos: t.productos,
-        formas_pago: t.formas_pago,
-        forma_pago: t.forma_pago,
-        subtotal: t.subtotal,
-        iva: t.iva,
-        total: t.total,
-        kilos_totales: t.kilos_totales,
-        folio_fuera_de_linea: t.folio_fuera_de_linea || null,
-        estado: t.estado || 'pendiente_folio',
-        fecha_importacion: t.fecha_importacion,
-        fecha_asignacion_folio: t.fecha_asignacion_folio,
-        fecha_modificacion: t.fecha_modificacion
-      });
+      batch.set(doc(base, TICKETS, t.id), normalizarTicket(t));
     });
     await batch.commit();
-    if (onProgress) onProgress(Math.min(i + 5000, tickets.length), tickets.length, 'Subiendo tickets...');
+    if (onProgress) onProgress(Math.min(i + LOTE, total), total, 'Subiendo tickets...');
   }
-  
-  // Subir series
+
   const series = await obtenerSeriesDB();
   if (Object.keys(series).length > 0) {
     await setDoc(doc(base, CONFIG, 'series'), series, { merge: true });
   }
-  
+
   await setLastSync(new Date().toISOString());
-  
-  return tickets.length;
+
+  return total;
 }
 
 // ============ ESCRITURAS (IndexedDB + Firebase) ============
 
 export async function guardarTicketsLote(tickets, onProgress) {
-  // 1. Guardar en IndexedDB (inmediato)
   const count = await guardarTicketsDB(tickets);
-  
-  // 2. Guardar en Firebase (en lotes de 5,000)
+
   const base = getDb();
   const total = tickets.length;
-  for (let i = 0; i < total; i += 5000) {
-    const lote = tickets.slice(i, i + 5000);
+  for (let i = 0; i < total; i += LOTE) {
+    const lote = tickets.slice(i, i + LOTE);
     const batch = writeBatch(base);
     lote.forEach(t => {
-      batch.set(doc(base, TICKETS, ticketId(t)), {
-        numero_factura: t.numero_factura,
-        ticket_microsip: t.ticket_microsip,
-        cliente: t.cliente,
-        fecha_factura: t.fecha_factura,
-        cajero: t.cajero || '',
-        caja: t.caja || 'CAJA01',
-        productos: t.productos,
-        formas_pago: t.formas_pago,
-        forma_pago: t.forma_pago,
-        subtotal: t.subtotal,
-        iva: t.iva,
-        total: t.total,
-        kilos_totales: t.kilos_totales,
-        folio_fuera_de_linea: t.folio_fuera_de_linea || null,
-        estado: t.estado || 'pendiente_folio',
-        fecha_importacion: t.fecha_importacion || new Date().toISOString(),
-        fecha_asignacion_folio: t.fecha_asignacion_folio || null,
-        fecha_modificacion: new Date().toISOString()
-      });
+      batch.set(doc(base, TICKETS, ticketId(t)), normalizarTicket(t));
     });
     await batch.commit();
-    if (onProgress) onProgress(Math.min(i + 5000, total), total);
+    if (onProgress) onProgress(Math.min(i + LOTE, total), total);
   }
-  
+
   return count;
 }
 
 export async function actualizarTickets(tickets) {
   // 1. IndexedDB
   await actualizarTicketsDB(tickets);
-  
-  // 2. Firebase (en lotes de 5,000)
+
+  // 2. Firebase en batches de 500
   const base = getDb();
-  for (let i = 0; i < tickets.length; i += 5000) {
-    const lote = tickets.slice(i, i + 5000);
+  for (let i = 0; i < tickets.length; i += LOTE) {
+    const lote = tickets.slice(i, i + LOTE);
     const batch = writeBatch(base);
     lote.forEach(t => {
       batch.update(doc(base, TICKETS, ticketId(t)), {
@@ -255,11 +235,11 @@ export async function borrarTickets(onProgress) {
   const docs = snap.docs;
   const total = docs.length;
   let procesados = 0;
-  for (let i = 0; i < docs.length; i += 5000) {
+  for (let i = 0; i < docs.length; i += LOTE) {
     const batch = writeBatch(base);
-    docs.slice(i, i + 5000).forEach(d => batch.delete(d.ref));
+    docs.slice(i, i + LOTE).forEach(d => batch.delete(d.ref));
     await batch.commit();
-    procesados += Math.min(5000, total - procesados);
+    procesados += Math.min(LOTE, total - procesados);
     if (onProgress) onProgress(procesados, total);
   }
 }
@@ -271,11 +251,11 @@ export async function borrarAuditoria(onProgress) {
   const docs = snap.docs;
   const total = docs.length;
   let procesados = 0;
-  for (let i = 0; i < docs.length; i += 5000) {
+  for (let i = 0; i < docs.length; i += LOTE) {
     const batch = writeBatch(base);
-    docs.slice(i, i + 5000).forEach(d => batch.delete(d.ref));
+    docs.slice(i, i + LOTE).forEach(d => batch.delete(d.ref));
     await batch.commit();
-    procesados += Math.min(5000, total - procesados);
+    procesados += Math.min(LOTE, total - procesados);
     if (onProgress) onProgress(procesados, total);
   }
 }
@@ -286,11 +266,11 @@ export async function borrarImportaciones(onProgress) {
   const docs = snap.docs;
   const total = docs.length;
   let procesados = 0;
-  for (let i = 0; i < docs.length; i += 5000) {
+  for (let i = 0; i < docs.length; i += LOTE) {
     const batch = writeBatch(base);
-    docs.slice(i, i + 5000).forEach(d => batch.delete(d.ref));
+    docs.slice(i, i + LOTE).forEach(d => batch.delete(d.ref));
     await batch.commit();
-    procesados += Math.min(5000, total - procesados);
+    procesados += Math.min(LOTE, total - procesados);
     if (onProgress) onProgress(procesados, total);
   }
 }

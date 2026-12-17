@@ -62,17 +62,17 @@ export async function obtenerImportaciones() {
 export async function sincronizarDesdeFirebase(onProgress) {
   const base = getDb();
   
-  // Descargar tickets en lotes de 20,000
+  // Descargar tickets
   const snap = await getDocs(collection(base, TICKETS));
   const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   
   if (onProgress) onProgress(0, docs.length, 'Descargando tickets...');
   
-  // Guardar en IndexedDB en lotes de 20,000
-  for (let i = 0; i < docs.length; i += 20000) {
-    const lote = docs.slice(i, i + 20000);
+  // Guardar en IndexedDB en lotes de 5,000
+  for (let i = 0; i < docs.length; i += 5000) {
+    const lote = docs.slice(i, i + 5000);
     await guardarTicketsDB(lote);
-    if (onProgress) onProgress(Math.min(i + 20000, docs.length), docs.length, 'Guardando en IndexedDB...');
+    if (onProgress) onProgress(Math.min(i + 5000, docs.length), docs.length, 'Guardando en IndexedDB...');
   }
   
   // Descargar series
@@ -113,9 +113,9 @@ export async function sincronizarHaciaFirebase(onProgress) {
   
   if (onProgress) onProgress(0, tickets.length, 'Subiendo tickets...');
   
-  // Subir en lotes de 20,000 (límite de escrituras Firebase)
-  for (let i = 0; i < tickets.length; i += 20000) {
-    const lote = tickets.slice(i, i + 20000);
+  // Subir en lotes de 5,000 (límite de payload Firebase: 18 MB)
+  for (let i = 0; i < tickets.length; i += 5000) {
+    const lote = tickets.slice(i, i + 5000);
     const batch = writeBatch(base);
     lote.forEach(t => {
       batch.set(doc(base, TICKETS, t.id), {
@@ -140,7 +140,7 @@ export async function sincronizarHaciaFirebase(onProgress) {
       });
     });
     await batch.commit();
-    if (onProgress) onProgress(Math.min(i + 20000, tickets.length), tickets.length, 'Subiendo tickets...');
+    if (onProgress) onProgress(Math.min(i + 5000, tickets.length), tickets.length, 'Subiendo tickets...');
   }
   
   // Subir series
@@ -160,11 +160,11 @@ export async function guardarTicketsLote(tickets, onProgress) {
   // 1. Guardar en IndexedDB (inmediato)
   const count = await guardarTicketsDB(tickets);
   
-  // 2. Guardar en Firebase (en lotes de 20,000)
+  // 2. Guardar en Firebase (en lotes de 5,000)
   const base = getDb();
   const total = tickets.length;
-  for (let i = 0; i < total; i += 20000) {
-    const lote = tickets.slice(i, i + 20000);
+  for (let i = 0; i < total; i += 5000) {
+    const lote = tickets.slice(i, i + 5000);
     const batch = writeBatch(base);
     lote.forEach(t => {
       batch.set(doc(base, TICKETS, ticketId(t)), {
@@ -189,7 +189,7 @@ export async function guardarTicketsLote(tickets, onProgress) {
       });
     });
     await batch.commit();
-    if (onProgress) onProgress(Math.min(i + 20000, total), total);
+    if (onProgress) onProgress(Math.min(i + 5000, total), total);
   }
   
   return count;
@@ -199,10 +199,10 @@ export async function actualizarTickets(tickets) {
   // 1. IndexedDB
   await actualizarTicketsDB(tickets);
   
-  // 2. Firebase
+  // 2. Firebase (en lotes de 5,000)
   const base = getDb();
-  for (let i = 0; i < tickets.length; i += 20000) {
-    const lote = tickets.slice(i, i + 20000);
+  for (let i = 0; i < tickets.length; i += 5000) {
+    const lote = tickets.slice(i, i + 5000);
     const batch = writeBatch(base);
     lote.forEach(t => {
       batch.update(doc(base, TICKETS, ticketId(t)), {
@@ -255,11 +255,11 @@ export async function borrarTickets(onProgress) {
   const docs = snap.docs;
   const total = docs.length;
   let procesados = 0;
-  for (let i = 0; i < docs.length; i += 20000) {
+  for (let i = 0; i < docs.length; i += 5000) {
     const batch = writeBatch(base);
-    docs.slice(i, i + 20000).forEach(d => batch.delete(d.ref));
+    docs.slice(i, i + 5000).forEach(d => batch.delete(d.ref));
     await batch.commit();
-    procesados += Math.min(20000, total - procesados);
+    procesados += Math.min(5000, total - procesados);
     if (onProgress) onProgress(procesados, total);
   }
 }
@@ -271,11 +271,11 @@ export async function borrarAuditoria(onProgress) {
   const docs = snap.docs;
   const total = docs.length;
   let procesados = 0;
-  for (let i = 0; i < docs.length; i += 20000) {
+  for (let i = 0; i < docs.length; i += 5000) {
     const batch = writeBatch(base);
-    docs.slice(i, i + 20000).forEach(d => batch.delete(d.ref));
+    docs.slice(i, i + 5000).forEach(d => batch.delete(d.ref));
     await batch.commit();
-    procesados += Math.min(20000, total - procesados);
+    procesados += Math.min(5000, total - procesados);
     if (onProgress) onProgress(procesados, total);
   }
 }
@@ -286,11 +286,11 @@ export async function borrarImportaciones(onProgress) {
   const docs = snap.docs;
   const total = docs.length;
   let procesados = 0;
-  for (let i = 0; i < docs.length; i += 20000) {
+  for (let i = 0; i < docs.length; i += 5000) {
     const batch = writeBatch(base);
-    docs.slice(i, i + 20000).forEach(d => batch.delete(d.ref));
+    docs.slice(i, i + 5000).forEach(d => batch.delete(d.ref));
     await batch.commit();
-    procesados += Math.min(20000, total - procesados);
+    procesados += Math.min(5000, total - procesados);
     if (onProgress) onProgress(procesados, total);
   }
 }
@@ -308,10 +308,9 @@ export async function contarTickets() {
 }
 
 export function invalidarCache() {
-  // Ya no aplica — IndexedDB reemplaza el caché
   console.log('Cache obsoleto: usando IndexedDB');
 }
 
 export function obtenerTimestampCache() {
-  return null; // Ya no aplica
+  return null;
 }

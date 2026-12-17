@@ -15,7 +15,7 @@ import { renderizarConfiguracion, setupConfiguracion } from './configuracion.js'
 import {
   obtenerTickets, guardarTicketsLote, actualizarTickets,
   reservarRangoFolios, obtenerSeries, registrarAuditoria, setSerie,
-  registrarImportacion
+  registrarImportacion, sincronizarDesdeFirebase, sincronizarHaciaFirebase, contarTickets
 } from './firestore-fact.js';
 
 const SERIES_MENSUALES = {
@@ -98,6 +98,8 @@ function setupEventListeners() {
   on('btn-historial', 'click', abrirHistorial);
   on('btn-exportar-csv', 'click', exportarCSV);
   on('btn-exportar-pdf', 'click', exportarPDF);
+  on('btn-descargar', 'click', descargarDesdeFirebase);
+  on('btn-subir', 'click', subirAFirebase);
 
   ['filter-fecha-desde','filter-fecha-hasta','filter-forma-pago'].forEach(id =>
     on(id, 'change', () => { paginaActual = 1; aplicarFiltros(); }));
@@ -206,13 +208,81 @@ function switchTab(tabName) {
 
 async function cargarFacturas() {
   try {
+    const count = await contarTickets();
+    if (count === 0) {
+      // Primera vez: sincronizar desde Firebase
+      const ov = document.createElement('div');
+      ov.id = 'spinner-overlay';
+      ov.className = 'spinner-overlay';
+      ov.innerHTML = `
+        <div class="spinner"></div>
+        <div class="spinner-texto">Primera sincronización...</div>
+        <div class="spinner-sub" id="spinner-sub">Descargando desde Firebase</div>
+      `;
+      document.body.appendChild(ov);
+      
+      const resultado = await sincronizarDesdeFirebase((p, t, msg) => {
+        document.getElementById('spinner-sub').textContent = `${msg} ${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')}`;
+      });
+      
+      ov.remove();
+      alert(`Sincronización completada: ${resultado.tickets} tickets, ${resultado.auditoria} registros de auditoría.`);
+    }
+    
     facturas = await obtenerTickets();
     aplicarFiltros();
     actualizarKPIs();
     actualizarFiltroClientes();
   } catch (e) {
-    console.error('Error al cargar de Firestore:', e);
-    alert('No se pudo cargar desde Firestore: ' + e.message);
+    console.error('Error al cargar:', e);
+    alert('Error al cargar datos: ' + e.message);
+  }
+}
+
+async function descargarDesdeFirebase() {
+  if (!confirm('Descargar datos desde Firebase? Se actualizará el IndexedDB local.')) return;
+  const ov = document.createElement('div');
+  ov.id = 'spinner-overlay';
+  ov.className = 'spinner-overlay';
+  ov.innerHTML = `
+    <div class="spinner"></div>
+    <div class="spinner-texto">Descargando desde Firebase...</div>
+    <div class="spinner-sub" id="spinner-sub">Preparando</div>
+  `;
+  document.body.appendChild(ov);
+  try {
+    const resultado = await sincronizarDesdeFirebase((p, t, msg) => {
+      document.getElementById('spinner-sub').textContent = `${msg} ${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')}`;
+    });
+    ov.remove();
+    await cargarFacturas();
+    alert(`Descarga completada: ${resultado.tickets} tickets.`);
+  } catch (e) {
+    ov.remove();
+    alert('Error al descargar: ' + e.message);
+  }
+}
+
+async function subirAFirebase() {
+  if (!confirm('Subir todos los datos locales a Firebase? Esto actualizará el respaldo en la nube.')) return;
+  const ov = document.createElement('div');
+  ov.id = 'spinner-overlay';
+  ov.className = 'spinner-overlay';
+  ov.innerHTML = `
+    <div class="spinner"></div>
+    <div class="spinner-texto">Subiendo a Firebase...</div>
+    <div class="spinner-sub" id="spinner-sub">Preparando</div>
+  `;
+  document.body.appendChild(ov);
+  try {
+    const count = await sincronizarHaciaFirebase((p, t, msg) => {
+      document.getElementById('spinner-sub').textContent = `${msg} ${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')}`;
+    });
+    ov.remove();
+    alert(`${count} tickets subidos a Firebase.`);
+  } catch (e) {
+    ov.remove();
+    alert('Error al subir: ' + e.message);
   }
 }
 
@@ -245,11 +315,11 @@ async function importarArchivo(file) {
       ).join('');
       document.getElementById('modal-duplicados').classList.remove('hidden');
     } else {
-      document.getElementById('spinner-texto').textContent = 'Guardando en Firestore...';
+      document.getElementById('spinner-texto').textContent = 'Guardando...';
       document.getElementById('spinner-sub').textContent = `0 de ${nuevas.length}`;
 
       await guardarTicketsLote(nuevas, (p, t) => {
-        document.getElementById('spinner-texto').textContent = 'Guardando en Firestore...';
+        document.getElementById('spinner-texto').textContent = 'Guardando...';
         document.getElementById('spinner-sub').textContent = `${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')} tickets`;
       });
 
@@ -285,7 +355,7 @@ async function procesarDuplicados(accion) {
     ov.className = 'spinner-overlay';
     ov.innerHTML = `
       <div class="spinner"></div>
-      <div class="spinner-texto" id="spinner-texto">Guardando en Firestore...</div>
+      <div class="spinner-texto" id="spinner-texto">Guardando...</div>
       <div class="spinner-sub" id="spinner-sub">0 de ${aGuardar.length}</div>
     `;
     document.body.appendChild(ov);
@@ -439,7 +509,7 @@ function quitarSeleccion() {
 
 async function abrirHistorial() {
   const cont = document.getElementById('historial-body');
-  cont.innerHTML = '<div class="historial-vacio">Cargando desde Firestore...</div>';
+  cont.innerHTML = '<div class="historial-vacio">Cargando...</div>';
   document.getElementById('modal-historial').classList.remove('hidden');
   try {
     const { obtenerAuditoria, obtenerImportaciones } = await import('./firestore-fact.js');

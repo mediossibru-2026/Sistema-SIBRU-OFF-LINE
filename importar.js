@@ -1,26 +1,32 @@
-const fs = require('fs');
-const admin = require('firebase-admin');
+import fs from 'node:fs';
+import { initializeApp, cert } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 
-// Inicializar Firebase Admin
-const serviceAccount = require('./serviceAccountKey.json'); // descargar desde Firebase Console
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount)
+const OFFSET = 20000; // saltar los 20,000 que ya están en Firebase
+
+const saRaw = fs.readFileSync('./serviceAccountKey.json', 'utf8');
+const serviceAccount = JSON.parse(saRaw);
+
+initializeApp({
+  credential: cert(serviceAccount)
 });
 
-const db = admin.firestore();
+const db = getFirestore();
 
-// Leer el respaldo
-const data = JSON.parse(fs.readFileSync('respaldo_facturacion_2026-12-17.json', 'utf8'));
+const dataRaw = fs.readFileSync('./respaldo_facturacion.json', 'utf8');
+const data = JSON.parse(dataRaw);
 
-// Subir en lotes de 500
 async function subir() {
   const tickets = data.facturas;
   const total = tickets.length;
-  
-  for (let i = 0; i < total; i += 500) {
+  const pendientes = total - OFFSET;
+  console.log(`Total en respaldo: ${total} | Ya en Firebase: ${OFFSET} | Por subir: ${pendientes}`);
+
+  let subidos = 0;
+  for (let i = OFFSET; i < total; i += 500) {
     const lote = tickets.slice(i, i + 500);
     const batch = db.batch();
-    
+
     lote.forEach(t => {
       const id = `${t.numero_factura}_${t.ticket_microsip}`;
       const ref = db.collection('facturacion_tickets').doc(id);
@@ -45,11 +51,12 @@ async function subir() {
         fecha_modificacion: t.fecha_modificacion || null
       });
     });
-    
+
     await batch.commit();
-    console.log(`Subidos ${Math.min(i + 500, total)} de ${total}`);
+    subidos += lote.length;
+    console.log(`Subidos ${subidos} de ${pendientes}`);
   }
-  
+
   console.log('¡Completado!');
 }
 

@@ -16,7 +16,6 @@ export const APP_CONFIG = {
   terminalId: "caja1",
   formasPagoDefault: ["Efectivo", "Transferencia", "Tarjeta", "Crédito"],
   cajeros: [
-    { nombre: "Nyx" },
     { nombre: "Sarahi" }
   ]
 };

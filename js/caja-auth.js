@@ -128,3 +128,56 @@ export async function setActivo(usuarioId, activo) {
 export async function listarCajeros() {
   return db.cajeros.toArray();
 }
+// Sincronizar cajeros a Firestore (para compartir entre PCs)
+let firestoreRef = null;
+
+async function getFirestore() {
+  if (firestoreRef) return firestoreRef;
+  const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js');
+  const { getFirestore } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js');
+  const { firebaseConfig } = await import('./config.js');
+  const app = initializeApp(firebaseConfig);
+  firestoreRef = getFirestore(app);
+  return firestoreRef;
+}
+
+export async function sincronizarCajerosAFirestore() {
+  try {
+    const firestore = await getFirestore();
+    const { doc, setDoc } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js');
+    const cajeros = await db.cajeros.toArray();
+    
+    for (const c of cajeros) {
+      await setDoc(doc(firestore, 'config_cajeros', c.usuarioId), c);
+    }
+    console.log(`✅ ${cajeros.length} cajeros sincronizados a Firestore`);
+  } catch (error) {
+    console.error('❌ Error al sincronizar cajeros:', error);
+  }
+}
+
+export async function descargarCajerosDesdeFirestore() {
+  try {
+    const firestore = await getFirestore();
+    const { collection, getDocs } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js');
+    const snapshot = await getDocs(collection(firestore, 'config_cajeros'));
+    
+    const cajerosRemotos = snapshot.docs.map(doc => doc.data());
+    const cajerosLocales = await db.cajeros.toArray();
+    const idsLocales = new Set(cajerosLocales.map(c => c.usuarioId));
+    
+    let nuevos = 0;
+    for (const c of cajerosRemotos) {
+      if (!idsLocales.has(c.usuarioId)) {
+        await db.cajeros.add(c);
+        nuevos++;
+      }
+    }
+    
+    if (nuevos > 0) {
+      console.log(`✅ ${nuevos} cajeros descargados desde Firestore`);
+    }
+  } catch (error) {
+    console.error('❌ Error al descargar cajeros:', error);
+  }
+}

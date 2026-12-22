@@ -17,11 +17,26 @@
       <h1>Terminal de Caja</h1>
     </div>
     <div class="header-info">
-      <select id="selector-cajero"></select>
+      <span id="usuario-activo" style="font-weight:600;color:#fff"></span>
       <span id="estado-red" class="status-online">🟢 En línea</span>
       <button id="btn-abrir-historial" class="btn-historial-header">📋 Historial</button>
+      <button id="btn-cerrar-sesion" class="btn-historial-header" style="display:none">Cerrar sesión</button>
     </div>
   </header>
+
+  <!-- Modal de Login Gate -->
+  <div id="login-gate" class="modal-overlay">
+    <div class="modal-content" style="max-width:360px">
+      <div class="modal-header"><h3>Iniciar sesión de caja</h3></div>
+      <div style="padding:20px">
+        <div class="form-group"><label>Cajero</label><select id="login-nombre"></select></div>
+        <div class="form-group"><label>PIN (6 dígitos)</label>
+          <input type="password" id="login-pin" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+        <p id="login-error" style="color:#c62828;min-height:20px;font-size:13px"></p>
+        <button id="btn-login" class="btn-cobrar">Entrar</button>
+      </div>
+    </div>
+  </div>
 
   <main class="caja-container">
     <section class="panel-entrada">
@@ -73,7 +88,7 @@
     </section>
   </main>
 
-    <!-- Modal de Historial -->
+  <!-- Modal de Historial -->
   <div id="modal-historial" class="modal-overlay hidden">
     <div class="modal-content">
       <div class="modal-header">
@@ -96,9 +111,7 @@
               <th>Acción</th>
             </tr>
           </thead>
-          <tbody id="historial-body">
-            <!-- Se llena dinámicamente -->
-          </tbody>
+          <tbody id="historial-body"></tbody>
         </table>
       </div>
     </div>
@@ -106,26 +119,16 @@
 
   <script type="module" src="js/main-caja.js"></script>
   <script>
-    // Registrar Service Worker
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js')
-          .then((registration) => {
-            console.log('✅ Service Worker registrado:', registration.scope);
-          })
-          .catch((error) => {
-            console.error('❌ Error al registrar Service Worker:', error);
-          });
+          .then((registration) => { console.log('✅ Service Worker registrado:', registration.scope); })
+          .catch((error) => { console.error('❌ Error al registrar Service Worker:', error); });
       });
     }
-
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'F2') {
-        e.preventDefault();
-        document.getElementById('btn-cobrar').click();
-      }
+      if (e.key === 'F2') { e.preventDefault(); document.getElementById('btn-cobrar').click(); }
     });
-
     window.addEventListener('online', () => document.getElementById('estado-red').textContent = '🟢 En línea');
     window.addEventListener('offline', () => document.getElementById('estado-red').textContent = '🔴 Sin conexión');
   </script>

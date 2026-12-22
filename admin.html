@@ -6,6 +6,47 @@
   <title>Administración - Grupo SIBRÜ</title>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/admin.css">
+<style>
+  .modal-overlay {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.6); z-index: 2000;
+    display: flex; justify-content: center; align-items: center;
+  }
+  .modal-overlay.hidden { display: none; }
+  .modal-content {
+    background: #fff; width: 90%; max-width: 420px;
+    border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    overflow: hidden;
+  }
+  .modal-header {
+    background: #2e7d32; color: #fff; padding: 15px 20px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal-header h3 { margin: 0; font-size: 16px; }
+  .btn-modal-close {
+    background: transparent; border: none; color: #fff;
+    font-size: 20px; cursor: pointer;
+  }
+  .form-group { margin-bottom: 15px; }
+  .form-group label { display: block; font-weight: 600; margin-bottom: 5px; color: #333; font-size: 14px; }
+  .btn-primary {
+    background: #2e7d32; color: #fff; border: none;
+    padding: 10px 16px; border-radius: 4px; cursor: pointer; font-weight: 600;
+  }
+  .btn-primary:hover { background: #1b5e20; }
+  .status-badge {
+    display: inline-block; padding: 3px 10px; border-radius: 12px;
+    font-size: 12px; font-weight: 600;
+  }
+  .status-active { background: #e8f5e9; color: #2e7d32; }
+  .status-paused { background: #fff3e0; color: #e65100; }
+  .btn-icon {
+    background: #f5f5f5; border: 1px solid #ddd; padding: 5px 10px;
+    border-radius: 4px; cursor: pointer; font-size: 14px;
+  }
+  .btn-icon.danger { background: #ffebee; border-color: #ffcdd2; }
+  .btn-icon.success { background: #e8f5e9; border-color: #c8e6c9; }
+</style>
 </head>
 <body>
   <header class="main-header">

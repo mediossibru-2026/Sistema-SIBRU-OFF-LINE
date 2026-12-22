@@ -30,22 +30,10 @@
   <main class="admin-container">
     <!-- KPIs -->
     <section class="kpi-row">
-      <div class="kpi-card">
-        <span class="kpi-value" id="kpi-total">0</span>
-        <span class="kpi-label">TOTAL TICKETS</span>
-      </div>
-      <div class="kpi-card">
-        <span class="kpi-value" id="kpi-hoy">0</span>
-        <span class="kpi-label">HOY</span>
-      </div>
-      <div class="kpi-card">
-        <span class="kpi-value" id="kpi-monto">$0</span>
-        <span class="kpi-label">MONTO HOY</span>
-      </div>
-      <div class="kpi-card pending">
-        <span class="kpi-value" id="kpi-pending">0</span>
-        <span class="kpi-label">PENDIENTES SYNC</span>
-      </div>
+      <div class="kpi-card"><span class="kpi-value" id="kpi-total">0</span><span class="kpi-label">TOTAL TICKETS</span></div>
+      <div class="kpi-card"><span class="kpi-value" id="kpi-hoy">0</span><span class="kpi-label">HOY</span></div>
+      <div class="kpi-card"><span class="kpi-value" id="kpi-monto">$0</span><span class="kpi-label">MONTO HOY</span></div>
+      <div class="kpi-card pending"><span class="kpi-value" id="kpi-pending">0</span><span class="kpi-label">PENDIENTES SYNC</span></div>
     </section>
 
     <!-- MÓDULO TICKETS -->
@@ -54,40 +42,22 @@
         <h3>BUSCAR</h3>
         <input type="text" id="search-ticket" placeholder="Folio...">
         <button id="btn-search-ticket" class="btn-primary">Buscar</button>
-
         <h3>FILTROS</h3>
-        <label>Desde</label>
-        <input type="date" id="filter-date-from">
-        <label>Hasta</label>
-        <input type="date" id="filter-date-to">
-        <label>Cajero</label>
-        <select id="filter-cashier"><option value="">Todos</option></select>
-        <label>Forma de Pago</label>
-        <select id="filter-payment"><option value="">Todas</option></select>
+        <label>Desde</label><input type="date" id="filter-date-from">
+        <label>Hasta</label><input type="date" id="filter-date-to">
+        <label>Cajero</label><select id="filter-cashier"><option value="">Todos</option></select>
+        <label>Forma de Pago</label><select id="filter-payment"><option value="">Todas</option></select>
         <button id="btn-apply-filters" class="btn-primary">Aplicar Filtros</button>
         <button id="btn-clear-filters" class="btn-secondary">Limpiar</button>
-
-<h3>EXPORTAR RÁPIDO</h3>
-<button id="btn-sync-now" class="btn-primary" style="background:#f57c00;">Sincronizar Ahora</button>
-<button id="btn-export-csv" class="btn-export csv">CSV Resumido</button>
-<button id="btn-export-pdf" class="btn-export pdf">PDF Resumido</button>
-<button id="btn-export-detail" class="btn-export detail">PDF Detallado</button>
+        <h3>EXPORTAR RÁPIDO</h3>
+        <button id="btn-sync-now" class="btn-primary" style="background:#f57c00;">Sincronizar Ahora</button>
+        <button id="btn-export-csv" class="btn-export csv">CSV Resumido</button>
+        <button id="btn-export-pdf" class="btn-export pdf">PDF Resumido</button>
+        <button id="btn-export-detail" class="btn-export detail">PDF Detallado</button>
       </aside>
-
       <div class="table-container">
         <table class="data-table">
-          <thead>
-            <tr>
-              <th>Folio</th>
-              <th>Fecha</th>
-              <th>Cajero</th>
-              <th>Items</th>
-              <th>Forma Pago</th>
-              <th>Total</th>
-              <th>Sync</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Folio</th><th>Fecha</th><th>Cajero</th><th>Items</th><th>Forma Pago</th><th>Total</th><th>Sync</th><th>Acciones</th></tr></thead>
           <tbody id="tickets-body"></tbody>
         </table>
       </div>
@@ -99,38 +69,18 @@
         <h3>BUSCAR</h3>
         <input type="text" id="search-product" placeholder="Clave o nombre...">
         <button id="btn-search-product" class="btn-primary">Buscar</button>
-
         <h3>FILTROS</h3>
-        <label>Línea</label>
-        <select id="filter-line"><option value="">Todas</option></select>
-        <label>Estado</label>
-        <select id="filter-status">
-          <option value="">Todos</option>
-          <option value="true">Activos</option>
-          <option value="false">Pausados</option>
-        </select>
+        <label>Línea</label><select id="filter-line"><option value="">Todas</option></select>
+        <label>Estado</label><select id="filter-status"><option value="">Todos</option><option value="true">Activos</option><option value="false">Pausados</option></select>
         <button id="btn-apply-product-filters" class="btn-primary">Aplicar</button>
         <button id="btn-clear-product-filters" class="btn-secondary">Limpiar</button>
-
         <h3>ACCIONES</h3>
         <button id="btn-reload-seed" class="btn-primary">Recargar Catálogo</button>
         <button id="btn-export-products" class="btn-export csv">Exportar CSV</button>
       </aside>
-
       <div class="table-container">
         <table class="data-table">
-          <thead>
-            <tr>
-              <th>Clave</th>
-              <th>Nombre</th>
-              <th>Unidad</th>
-              <th>Línea</th>
-              <th>Clave SAT</th>
-              <th>Precio Sugerido</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Clave</th><th>Nombre</th><th>Unidad</th><th>Línea</th><th>Clave SAT</th><th>Precio Sugerido</th><th>Estado</th><th>Acciones</th></tr></thead>
           <tbody id="products-body"></tbody>
         </table>
       </div>
@@ -140,24 +90,14 @@
     <section class="module hidden" id="module-cashiers">
       <aside class="sidebar">
         <h3>AGREGAR CAJERO</h3>
-<input type="text" id="cashier-name" placeholder="Nombre del cajero">
-<input type="email" id="cashier-email" placeholder="Correo (opcional)">
-<button id="btn-add-cashier" class="btn-primary">Agregar</button>
-
+        <input type="text" id="cashier-name" placeholder="Nombre del cajero">
+        <button id="btn-add-cashier" class="btn-primary">Agregar</button>
         <h3>EXISTENTES</h3>
         <div id="cashiers-list" class="cashiers-list"></div>
       </aside>
-
       <div class="table-container">
         <table class="data-table">
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>Email</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Nombre</th><th>Estado</th><th>Acciones</th></tr></thead>
           <tbody id="cashiers-body"></tbody>
         </table>
       </div>
@@ -166,42 +106,62 @@
     <!-- MÓDULO CONFIGURACIÓN -->
     <section class="module hidden" id="module-settings">
       <div class="settings-grid">
-<div class="settings-card">
-  <h3>Folios</h3>
-  <label>Prefijo</label>
-  <input type="text" id="setting-prefix" placeholder="Ej: TP (dejar vacío si no aplica)">
-  <label>Número Actual</label>
-  <input type="number" id="setting-folio" min="1">
-  <button id="btn-save-folio" class="btn-primary">Guardar Folio</button>
-  <p class="hint">Ejemplo: Prefijo "TP" + Número "1" = TP-0001</p>
-</div>
+        <div class="settings-card">
+          <h3>Folios</h3>
+          <label>Prefijo</label><input type="text" id="setting-prefix" placeholder="Ej: TP (dejar vacío si no aplica)">
+          <label>Número Actual</label><input type="number" id="setting-folio" min="1">
+          <button id="btn-save-folio" class="btn-primary">Guardar Folio</button>
+          <p class="hint">Ejemplo: Prefijo "TP" + Número "1" = TP-0001</p>
+        </div>
         <div class="settings-card">
           <h3>Formas de Pago</h3>
           <div id="payment-methods-list" class="payment-list"></div>
-          <div class="add-row">
-            <input type="text" id="new-payment" placeholder="Nueva forma de pago">
-            <button id="btn-add-payment" class="btn-primary">Agregar</button>
-          </div>
+          <div class="add-row"><input type="text" id="new-payment" placeholder="Nueva forma de pago"><button id="btn-add-payment" class="btn-primary">Agregar</button></div>
         </div>
-
         <div class="settings-card">
           <h3>Logo</h3>
-          <p>URL actual:</p>
-          <input type="text" id="setting-logo-url" readonly>
+          <p>URL actual:</p><input type="text" id="setting-logo-url" readonly>
           <p class="hint">El logo se convierte a Base64 automáticamente para impresión offline.</p>
           <button id="btn-regenerate-logo" class="btn-primary">Regenerar Base64</button>
           <div id="logo-preview" class="logo-preview"></div>
         </div>
-
         <div class="settings-card">
           <h3>Terminal</h3>
-          <label>ID de esta terminal</label>
-          <input type="text" id="setting-terminal" readonly>
+          <label>ID de esta terminal</label><input type="text" id="setting-terminal" readonly>
           <p class="hint">Configurado en js/config.js</p>
         </div>
       </div>
     </section>
   </main>
+
+  <!-- MODAL: Contraseña maestra de admin -->
+  <div id="modal-admin-auth" class="modal-overlay hidden">
+    <div class="modal-content" style="max-width:400px">
+      <div class="modal-header"><h3 id="admin-auth-title">Acceso restringido</h3><button class="btn-modal-close" onclick="document.getElementById('modal-admin-auth').classList.add('hidden')">✕</button></div>
+      <div style="padding:20px">
+        <p id="admin-auth-msg" style="margin:0 0 15px 0;color:#555;font-size:14px"></p>
+        <div class="form-group"><label id="admin-auth-label">Contraseña</label>
+          <input type="password" id="admin-auth-password" autocomplete="off" style="width:100%;padding:10px;border:2px solid #ddd;border-radius:4px;font-size:16px"></div>
+        <p id="admin-auth-error" style="color:#c62828;min-height:20px;font-size:13px;margin:10px 0 0 0"></p>
+        <button id="btn-admin-auth" class="btn-primary" style="width:100%;margin-top:10px;padding:12px">Continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PIN de cajera (doble verificación) -->
+  <div id="modal-pin-cajera" class="modal-overlay hidden">
+    <div class="modal-content" style="max-width:400px">
+      <div class="modal-header"><h3 id="pin-modal-title">Asignar PIN</h3><button class="btn-modal-close" onclick="cerrarModalPin()">✕</button></div>
+      <div style="padding:20px">
+        <p style="margin:0 0 15px 0;color:#2e7d32;font-weight:600">🔒 Pasa el teclado a la cajera. El administrador NO verá el PIN.</p>
+        <p id="pin-step-label" style="margin:0 0 10px 0;font-size:14px;color:#333">Paso 1: Ingresa tu PIN (6 dígitos)</p>
+        <input type="password" id="pin-input-1" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="PIN" style="width:100%;padding:12px;border:2px solid #ddd;border-radius:4px;font-size:20px;text-align:center;letter-spacing:8px;margin-bottom:10px">
+        <input type="password" id="pin-input-2" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Confirma PIN" style="width:100%;padding:12px;border:2px solid #ddd;border-radius:4px;font-size:20px;text-align:center;letter-spacing:8px;display:none">
+        <p id="pin-error" style="color:#c62828;min-height:20px;font-size:13px;margin:10px 0 0 0"></p>
+        <button id="btn-pin-confirm" class="btn-primary" style="width:100%;margin-top:10px;padding:12px">Continuar</button>
+      </div>
+    </div>
+  </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>

@@ -7,6 +7,10 @@ import { agregarAlCarrito, procesarVenta, renderizarCarrito } from './pos.js';
 import { cargarSeedDesdeExcel } from './seed.js';
 import { initSync } from './sync.js';
 import { getSesion, haySesionActiva, login, listarCajeros, cerrarSesion } from './caja-auth.js';
+// Descargar cajeros desde Firestore (primera vez en cada PC)
+import { descargarCajerosDesdeFirestore, sincronizarCajerosAFirestore } from './caja-auth.js';
+
+await descargarCajerosDesdeFirestore();
 
 const app = initializeApp(firebaseConfig);
 let productoSeleccionado = null;

@@ -16,6 +16,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   console.log('✅ DOM cargado');
   try {
     await initDB();
+    document.getElementById('user-email').textContent = 'Administrador';
     console.log('✅ DB inicializada');
     setupNavigation();
     setupTicketModule();

@@ -1,5 +1,6 @@
-// js/caja-auth.js — autenticación 100% offline de CAJERAS (IndexedDB + crypto.subtle)
+// js/caja-auth.js — autenticación 100% offline de CAJERAS + sync a Firestore
 import { db } from './db.js';
+import { firebaseConfig } from './config.js';
 
 const INTENTOS_MAX = 3;
 const BLOQUEO_MS = 2 * 60 * 1000; // 2 minutos
@@ -82,6 +83,53 @@ export async function login(nombre, pin) {
   return { ok: false, msg: rest > 0 ? `PIN incorrecto. Quedan ${rest} intentos` : 'Cuenta bloqueada 2 min' };
 }
 
+// ---- Firestore helpers para cajeros ----
+let firestoreRef = null;
+async function getFirestore() {
+  if (firestoreRef) return firestoreRef;
+  const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js');
+  const { getFirestore } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js');
+  const app = initializeApp(firebaseConfig);
+  firestoreRef = getFirestore(app);
+  return firestoreRef;
+}
+
+export async function sincronizarCajerosAFirestore() {
+  try {
+    const firestore = await getFirestore();
+    const { doc, setDoc } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js');
+    const cajeros = await db.cajeros.toArray();
+    for (const c of cajeros) {
+      await setDoc(doc(firestore, 'config_cajeros', c.usuarioId), c);
+    }
+    console.log(`✅ ${cajeros.length} cajeros sincronizados a Firestore`);
+  } catch (error) {
+    console.error('❌ Error al sincronizar cajeros:', error);
+  }
+}
+
+export async function descargarCajerosDesdeFirestore() {
+  try {
+    const firestore = await getFirestore();
+    const { collection, getDocs } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js');
+    const snapshot = await getDocs(collection(firestore, 'config_cajeros'));
+    const cajerosRemotos = snapshot.docs.map(doc => doc.data());
+    const cajerosLocales = await db.cajeros.toArray();
+    const idsLocales = new Set(cajerosLocales.map(c => c.usuarioId));
+    let nuevos = 0;
+    for (const c of cajerosRemotos) {
+      if (!idsLocales.has(c.usuarioId)) {
+        await db.cajeros.add(c);
+        nuevos++;
+      }
+    }
+    if (nuevos > 0) console.log(`✅ ${nuevos} cajeros descargados desde Firestore`);
+    else console.log('ℹ️ Cajeros locales actualizados');
+  } catch (error) {
+    console.error('❌ Error al descargar cajeros:', error);
+  }
+}
+
 // ---- alta (desde panel admin) ----
 export async function crearCajero(nombre, pin1, pin2) {
   if (!nombre || !nombre.trim()) return { ok: false, msg: 'Nombre requerido' };
@@ -97,6 +145,8 @@ export async function crearCajero(nombre, pin1, pin2) {
     activo: true, intentosFallidos: 0, bloqueadoHasta: null,
     creadoPor: 'admin', creadoEn: new Date().toISOString()
   });
+  // Sincronizar a Firestore para que otras PCs lo tengan
+  await sincronizarCajerosAFirestore();
   return { ok: true, usuarioId };
 }
 
@@ -107,6 +157,7 @@ export async function resetearPin(usuarioId, pin1, pin2) {
   const salt = generarSalt();
   const pinHash = await calcularHash(pin1, salt);
   await db.cajeros.update(usuarioId, { salt, pinHash, intentosFallidos: 0, bloqueadoHasta: null });
+  await sincronizarCajerosAFirestore();
   return { ok: true };
 }
 
@@ -123,61 +174,9 @@ export async function cambiarPin(usuarioId, pinActual, pinNuevo, pinConfirmar) {
 
 export async function setActivo(usuarioId, activo) {
   await db.cajeros.update(usuarioId, { activo });
+  await sincronizarCajerosAFirestore();
   return { ok: true };
 }
 export async function listarCajeros() {
   return db.cajeros.toArray();
-}
-// Sincronizar cajeros a Firestore (para compartir entre PCs)
-let firestoreRef = null;
-
-async function getFirestore() {
-  if (firestoreRef) return firestoreRef;
-  const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js');
-  const { getFirestore } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js');
-  const { firebaseConfig } = await import('./config.js');
-  const app = initializeApp(firebaseConfig);
-  firestoreRef = getFirestore(app);
-  return firestoreRef;
-}
-
-export async function sincronizarCajerosAFirestore() {
-  try {
-    const firestore = await getFirestore();
-    const { doc, setDoc } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js');
-    const cajeros = await db.cajeros.toArray();
-    
-    for (const c of cajeros) {
-      await setDoc(doc(firestore, 'config_cajeros', c.usuarioId), c);
-    }
-    console.log(`✅ ${cajeros.length} cajeros sincronizados a Firestore`);
-  } catch (error) {
-    console.error('❌ Error al sincronizar cajeros:', error);
-  }
-}
-
-export async function descargarCajerosDesdeFirestore() {
-  try {
-    const firestore = await getFirestore();
-    const { collection, getDocs } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js');
-    const snapshot = await getDocs(collection(firestore, 'config_cajeros'));
-    
-    const cajerosRemotos = snapshot.docs.map(doc => doc.data());
-    const cajerosLocales = await db.cajeros.toArray();
-    const idsLocales = new Set(cajerosLocales.map(c => c.usuarioId));
-    
-    let nuevos = 0;
-    for (const c of cajerosRemotos) {
-      if (!idsLocales.has(c.usuarioId)) {
-        await db.cajeros.add(c);
-        nuevos++;
-      }
-    }
-    
-    if (nuevos > 0) {
-      console.log(`✅ ${nuevos} cajeros descargados desde Firestore`);
-    }
-  } catch (error) {
-    console.error('❌ Error al descargar cajeros:', error);
-  }
 }

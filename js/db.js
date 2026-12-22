@@ -16,8 +16,16 @@ db.version(2).stores({
   tickets: 'folio, fecha, cajeroId, synced',
   syncQueue: '++id, ticketFolio, timestamp, status',
   settings: 'key',
+  cajeros: 'usuarioId, nombre, activo'
+});
+
+db.version(3).stores({
+  products: 'clave, nombre, linea, activo',
+  tickets: 'folio, fecha, cajeroId, synced',
+  syncQueue: '++id, ticketFolio, timestamp, status',
+  settings: 'key',
   cajeros: 'usuarioId, nombre, activo',
-  sesiones: '++id, usuarioId, loginAt, logoutAt, estado'
+  sesiones: '++id, usuarioId, sesionId, loginAt, logoutAt, estado'
 });
 
 export async function initDB() {

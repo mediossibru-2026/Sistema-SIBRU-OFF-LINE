@@ -74,12 +74,12 @@ export async function sincronizarAhora() {
   let ok = 0, fail = 0;
 
   try {
-    // ✅ CAMBIO CRÍTICO: procesar TODO lo que no esté sincronizado (pending + failed)
     const pendientes = await db.syncQueue
       .filter(q => q.status !== 'synced')
+      .limit(500) // ← AGREGAR: máximo 500 por ejecución
       .toArray();
 
-    console.log(`📤 ${pendientes.length} tickets a sincronizar (incluye reintentos)`);
+    console.log(`📤 ${pendientes.length} tickets a sincronizar (máx 500)`);
 
     if (pendientes.length === 0) {
       return { ok: 0, fail: 0 };

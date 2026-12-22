@@ -11,6 +11,15 @@ db.version(1).stores({
   settings: 'key'
 });
 
+db.version(2).stores({
+  products: 'clave, nombre, linea, activo',
+  tickets: 'folio, fecha, cajeroId, synced',
+  syncQueue: '++id, ticketFolio, timestamp, status',
+  settings: 'key',
+  cajeros: 'usuarioId, nombre, activo',
+  sesiones: '++id, usuarioId, loginAt, logoutAt, estado'
+});
+
 export async function initDB() {
   const count = await db.settings.count();
   if (count === 0) {
@@ -22,7 +31,6 @@ export async function initDB() {
   }
 }
 
-// Función auxiliar para cargar el seed inicial (usar solo una vez desde la consola o admin)
 export async function cargarSeedProductos(productsArray) {
   await db.products.clear();
   await db.products.bulkPut(productsArray);

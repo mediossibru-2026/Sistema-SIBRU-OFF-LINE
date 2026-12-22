@@ -65,6 +65,16 @@ export async function procesarVenta(cajeroNombre, formaPago) {
     const ticket = {
       folio: folio,
       fecha: new Date().toISOString(),
+      fechaMexico: new Date().toLocaleString('es-MX', { 
+        timeZone: 'America/Mexico_City',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      }),
       cajeroId: "caja1",
       cajeroNombre: cajeroNombre,
       items: [...carrito],

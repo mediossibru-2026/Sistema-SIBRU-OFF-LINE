@@ -187,7 +187,9 @@ async function cargarHistorial(fechaStr) {
     tbody.innerHTML = '';
     if (filtrados.length === 0) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:#888">No hay tickets en esta fecha.</td></tr>'; return; }
     filtrados.forEach(t => {
-      const hora = new Date(t.fecha).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+      const hora = t.fechaMexico 
+  ? t.fechaMexico.split(' ')[1]  // extrae la hora del formato "23/12/2026, 12:00:00"
+  : new Date(t.fecha).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
       const tr = document.createElement('tr');
       tr.innerHTML = `<td><strong>${t.folio}</strong></td><td>${hora}</td><td>${t.formaPago}</td><td><strong>$${t.total.toFixed(2)}</strong></td><td><button class="btn-reimprimir-sm" onclick="window.reimprimirDesdeHistorial('${t.folio}')">🖨️ Reimprimir</button></td>`;
       tbody.appendChild(tr);

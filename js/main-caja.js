@@ -222,3 +222,31 @@ window.reimprimirDesdeHistorial = async (folio) => {
 if (modalHistorial) {
   modalHistorial.addEventListener('click', (e) => { if (e.target === modalHistorial) { modalHistorial.classList.add('hidden'); } });
 }
+// Cambiar PIN desde la caja
+import { cambiarPin } from './caja-auth.js';
+
+document.getElementById('btn-cambiar-pin')?.addEventListener('click', () => {
+  document.getElementById('modal-cambiar-pin').classList.remove('hidden');
+  document.getElementById('pin-actual').value = '';
+  document.getElementById('pin-nuevo').value = '';
+  document.getElementById('pin-confirmar').value = '';
+  document.getElementById('pin-cambio-error').textContent = '';
+  document.getElementById('pin-actual').focus();
+});
+
+document.getElementById('btn-pin-cambio')?.addEventListener('click', async () => {
+  const sesion = getSesion();
+  if (!sesion) return;
+  
+  const actual = document.getElementById('pin-actual').value;
+  const nuevo = document.getElementById('pin-nuevo').value;
+  const confirmar = document.getElementById('pin-confirmar').value;
+  
+  const r = await cambiarPin(sesion.usuarioId, actual, nuevo, confirmar);
+  if (r.ok) {
+    alert('✅ PIN cambiado correctamente');
+    document.getElementById('modal-cambiar-pin').classList.add('hidden');
+  } else {
+    document.getElementById('pin-cambio-error').textContent = r.msg;
+  }
+});

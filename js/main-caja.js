@@ -125,6 +125,7 @@ async function mostrarUsuarioEnHeader() {
   const s = getSesion();
   document.getElementById('usuario-activo').textContent = s ? '👤 ' + s.nombre : '';
   document.getElementById('btn-cerrar-sesion').style.display = s ? 'inline-block' : 'none';
+  document.getElementById('btn-cambiar-pin').style.display = s ? 'inline-block' : 'none'; // ← agregar esta línea
 }
 
 async function initLogin() {

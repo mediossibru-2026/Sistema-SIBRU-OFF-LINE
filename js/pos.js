@@ -1,6 +1,7 @@
 // js/pos.js
 import { db } from './db.js';
 import { generarNuevoFolio } from './folio.js';
+import { getSesion } from './caja-auth.js';
 import { obtenerLogoBase64, imprimirTicket } from './print.js';
 
 export let carrito = [];
@@ -62,6 +63,8 @@ export async function procesarVenta(cajeroNombre, formaPago) {
     
     const logoBase64 = await obtenerLogoBase64();
     
+    const sesion = getSesion();
+
     const ticket = {
       folio: folio,
       fecha: new Date().toISOString(),
@@ -75,8 +78,9 @@ export async function procesarVenta(cajeroNombre, formaPago) {
         second: '2-digit',
         hour12: false
       }),
-      cajeroId: "caja1",
-      cajeroNombre: cajeroNombre,
+      cajeroId: sesion?.usuarioId || "caja1",      // ← CAMBIO 1
+      cajeroNombre: sesion?.nombre || cajeroNombre, // ← CAMBIO 2
+      sesionId: sesion?.sesionId || null,           // ← CAMBIO 3 (nuevo campo)
       items: [...carrito],
       total: calcularTotal(),
       formaPago: formaPago,
@@ -84,7 +88,6 @@ export async function procesarVenta(cajeroNombre, formaPago) {
       synced: false,
       logoBase64: logoBase64
     };
-
     console.log('📝 Ticket a guardar:', { folio: ticket.folio, total: ticket.total, items: ticket.items.length });
 
     // ✅ CAMBIO CRÍTICO: put() en lugar de add() — evita ConstraintError

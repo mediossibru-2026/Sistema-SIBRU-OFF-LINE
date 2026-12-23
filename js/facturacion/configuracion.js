@@ -20,6 +20,14 @@ export async function renderizarConfiguracion(facturas) {
   await renderizarAuditoria();
 }
 
+function calcularMontoSerie(clave) {
+  const [serie, anio] = clave.split('-');
+  const prefijo = `${serie}${String(anio).slice(-2)}-`;
+  return facturasCache
+    .filter(f => f.folio_fuera_de_linea && f.folio_fuera_de_linea.startsWith(prefijo))
+    .reduce((sum, f) => sum + (f.total || 0), 0);
+}
+
 function renderizarSeries() {
   const tbody = document.getElementById('series-body');
   if (!tbody) return;
@@ -29,18 +37,22 @@ function renderizarSeries() {
     return (MES_ORDEN[sa] || 0) - (MES_ORDEN[sb] || 0);
   });
   if (claves.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#888;padding:16px">Sin series creadas. Se generan al asignar folios.</td></tr>';
-    return;
-  }
-  tbody.innerHTML = claves.map(clave => {
+  tbody.innerHTML = `
+    <tr style="background:#f5f7f5;font-weight:600">
+      <td>MES</td><td>AÑO</td><td>SERIE</td><td>SIGUIENTE</td><td>ASIGNADOS</td><td style="text-align:right">TOTAL</td>
+    </tr>
+  ` + claves.map(clave => {
     const [serie, anio] = clave.split('-');
     const siguiente = seriesCache[clave] || 1;
+    const asignados = siguiente - 1;
+    const monto = calcularMontoSerie(clave);
     return `<tr>
       <td>${MESES[serie] || serie}</td>
       <td>${anio}</td>
       <td><strong style="color:#1b5e20;font-family:monospace">${serie}</strong></td>
       <td><input type="number" min="1" value="${siguiente}" data-clave="${clave}" class="input-serie" readonly style="cursor:pointer;background:#f5f5f5" title="Clic para editar (requiere confirmación)"></td>
-      <td class="num">${(siguiente-1).toLocaleString('es-MX')}</td>
+      <td class="num">${asignados.toLocaleString('es-MX')}</td>
+      <td class="num" style="font-weight:600">${fmt(monto)}</td>
     </tr>`;
   }).join('');
   

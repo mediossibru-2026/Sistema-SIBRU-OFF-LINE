@@ -158,10 +158,10 @@ export async function sincronizarHaciaFirebase(onProgress) {
 // ============ ESCRITURAS CON DIFF (IndexedDB + Firebase inteligente) ============
 
 export async function guardarTicketsLote(tickets, onProgress) {
-  // 1. IndexedDB (siempre, sin diff)
+  // 1. IndexedDB (siempre)
   const count = await guardarTicketsDB(tickets);
 
-  // 2. Firestore con diff: solo escribir si cambió
+  // 2. Firestore con diff + preservación de folios
   const base = getDb();
   const total = tickets.length;
   let escritos = 0;
@@ -172,7 +172,6 @@ export async function guardarTicketsLote(tickets, onProgress) {
   for (let i = 0; i < total; i += LOTE) {
     const lote = tickets.slice(i, i + LOTE);
     
-    // Leer todos los tickets de Firestore en este lote
     const refs = lote.map(t => doc(base, TICKETS, ticketId(t)));
     const snaps = await Promise.all(refs.map(ref => getDoc(ref)));
     leidos += snaps.length;
@@ -183,25 +182,32 @@ export async function guardarTicketsLote(tickets, onProgress) {
     lote.forEach((t, idx) => {
       const snap = snaps[idx];
       const existe = snap.exists();
-      const datosExistentes = existe ? snap.data() : null;
-      const datosNuevos = normalizarTicket(t);
-      
-      // Comparar campos clave: si no existe O si cambió algo importante
-      const cambio = !existe || 
-        datosExistentes.folio_fuera_de_linea !== datosNuevos.folio_fuera_de_linea ||
-        datosExistentes.estado !== datosNuevos.estado ||
-        datosExistentes.total !== datosNuevos.total ||
-        datosExistentes.fecha_asignacion_folio !== datosNuevos.fecha_asignacion_folio ||
-        datosExistentes.cliente !== datosNuevos.cliente;
-      
+      const prev = existe ? snap.data() : {};
+      const nuevo = normalizarTicket(t);
+
+      // PRESERVAR folio/estado/fecha si el Excel no los trae
+      const folioFinal = nuevo.folio_fuera_de_linea || prev.folio_fuera_de_linea || null;
+      const estadoFinal = nuevo.folio_fuera_de_linea ? 'facturado' : (prev.estado || nuevo.estado);
+      const fechaFinal = nuevo.fecha_asignacion_folio || prev.fecha_asignacion_folio || null;
+
+      const combinado = { ...nuevo,
+        folio_fuera_de_linea: folioFinal,
+        estado: estadoFinal,
+        fecha_asignacion_folio: fechaFinal
+      };
+
+      const cambio = !existe ||
+        prev.folio_fuera_de_linea !== folioFinal ||
+        prev.total !== nuevo.total ||
+        prev.cliente !== nuevo.cliente;
+
       if (cambio) {
-        batch.set(refs[idx], datosNuevos);
+        batch.set(refs[idx], combinado);
         batchEscritos++;
         escritos++;
       }
     });
     
-    // Solo commit si hay cambios en este lote
     if (batchEscritos > 0) {
       await batch.commit();
     }

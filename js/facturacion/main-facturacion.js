@@ -247,7 +247,6 @@ async function cargarFacturas() {
     const count = await contarTickets();
     
     if (count === 0) {
-      // IndexedDB vacío: intentar cargar desde respaldo.json (0 lecturas de Firebase)
       console.log('📦 IndexedDB vacío. Buscando respaldo local...');
       
       const spinner = document.createElement('div');
@@ -274,24 +273,26 @@ async function cargarFacturas() {
           throw new Error('El archivo respaldo.json no tiene el formato esperado');
         }
         
-        document.getElementById('spinner-sub').textContent = `Importando ${data.facturas.length.toLocaleString('es-MX')} tickets...`;
+        document.getElementById('spinner-sub').textContent = `Importando ${data.facturas.length.toLocaleString('es-MX')} tickets (solo local)...`;
         
-        // Importar tickets a IndexedDB
-        await guardarTicketsLote(data.facturas, (p, t) => {
+        // ✅ IMPORTAR SOLO A INDEXEDDB (sin tocar Firestore)
+        const { guardarTicketsSoloLocal, setSerieSoloLocal } = await import('./firestore-fact.js');
+        
+        await guardarTicketsSoloLocal(data.facturas, (p, t) => {
           document.getElementById('spinner-sub').textContent = 
             `Importando ${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')} tickets`;
         });
         
-        // Importar series si existen
+        // ✅ IMPORTAR SERIES SOLO LOCAL
         if (data.series) {
-          document.getElementById('spinner-sub').textContent = 'Restaurando series...';
+          document.getElementById('spinner-sub').textContent = 'Restaurando series (solo local)...';
           for (const [clave, valor] of Object.entries(data.series)) {
-            await setSerie(clave, valor);
+            await setSerieSoloLocal(clave, valor);
           }
         }
         
         spinner.remove();
-        alert(`✅ Configuración automática completada.\n\nSe importaron ${data.facturas.length.toLocaleString('es-MX')} tickets desde respaldo local.\n\nRecarga la página para continuar.`);
+        alert(`✅ Configuración automática completada.\n\nSe importaron ${data.facturas.length.toLocaleString('es-MX')} tickets a IndexedDB local.\n\nRecarga la página para continuar.`);
         location.reload();
         return;
         
@@ -299,7 +300,6 @@ async function cargarFacturas() {
         spinner.remove();
         console.error('Error al cargar respaldo local:', e);
         
-        // Fallback: ofrecer sincronización desde Firebase (consume lecturas)
         const usarFirebase = confirm(
           `No se encontró respaldo.json en el servidor.\n\n` +
           `Error: ${e.message}\n\n` +
@@ -335,6 +335,16 @@ async function cargarFacturas() {
         return;
       }
     }
+    
+    facturas = await obtenerTickets();
+    aplicarFiltros();
+    actualizarKPIs();
+    actualizarFiltroClientes();
+  } catch (e) {
+    console.error('Error al cargar:', e);
+    alert('Error al cargar datos: ' + e.message);
+  }
+}
     
     // IndexedDB ya tiene datos: cargar normal
     facturas = await obtenerTickets();

@@ -36,7 +36,12 @@ function renderizarSeries() {
     if (ya !== yb) return ya.localeCompare(yb);
     return (MES_ORDEN[sa] || 0) - (MES_ORDEN[sb] || 0);
   });
+
   if (claves.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#888;padding:16px">Sin series creadas. Se generan al asignar folios.</td></tr>';
+    return;
+  }
+
   tbody.innerHTML = `
     <tr style="background:#f5f7f5;font-weight:600">
       <td>MES</td><td>AÑO</td><td>SERIE</td><td>SIGUIENTE</td><td>ASIGNADOS</td><td style="text-align:right">TOTAL</td>
@@ -55,31 +60,21 @@ function renderizarSeries() {
       <td class="num" style="font-weight:600">${fmt(monto)}</td>
     </tr>`;
   }).join('');
-  
+
   tbody.querySelectorAll('.input-serie').forEach(inp => {
-    // [FIX 1] Clic para activar edición con confirmación
     inp.addEventListener('click', async (e) => {
-      if (!inp.readOnly) return; // ya está en modo edición
-      
+      if (!inp.readOnly) return;
       const clave = inp.dataset.clave;
       const valActual = seriesCache[clave] || 1;
       const proximo = formatoFolio(clave, valActual);
-      
       const palabra = prompt(
         `AJUSTE DE SERIE (uso exclusivo para correcciones).\n\nSerie: ${clave}\nPróximo folio actual: ${proximo}\n\nPara habilitar la edición escribe: AJUSTAR`
       );
-      
-      if (!palabra || palabra.trim().toUpperCase() !== 'AJUSTAR') {
-        return; // canceló o palabra incorrecta
-      }
-      
-      // Habilitar edición temporalmente
+      if (!palabra || palabra.trim().toUpperCase() !== 'AJUSTAR') return;
       inp.readOnly = false;
       inp.style.background = '#fff';
       inp.focus();
       inp.select();
-      
-      // Al perder el focus o presionar Enter, validar y bloquear de nuevo
       const validarYBloquear = async () => {
         const nuevoVal = parseInt(inp.value);
         if (isNaN(nuevoVal) || nuevoVal < 1 || nuevoVal === valActual) {
@@ -95,14 +90,9 @@ function renderizarSeries() {
         inp.removeEventListener('keydown', handleEnter);
         renderizarSeries();
       };
-      
       const handleEnter = (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          inp.blur(); // dispara validarYBloquear
-        }
+        if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
       };
-      
       inp.addEventListener('blur', validarYBloquear);
       inp.addEventListener('keydown', handleEnter);
     });

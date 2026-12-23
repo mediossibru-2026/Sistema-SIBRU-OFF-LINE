@@ -28,6 +28,17 @@ db.version(3).stores({
   sesiones: '++id, usuarioId, sesionId, loginAt, logoutAt, estado'
 });
 
+// Versión 30: abre la DB en la versión actual sin migraciones
+// (los stores de facturación ya existen, solo necesitamos los de caja/admin)
+db.version(30).stores({
+  products: 'clave, nombre, linea, activo',
+  tickets: 'folio, fecha, cajeroId, synced',
+  syncQueue: '++id, ticketFolio, timestamp, status',
+  settings: 'key',
+  cajeros: 'usuarioId, nombre, activo',
+  sesiones: '++id, usuarioId, sesionId, loginAt, logoutAt, estado'
+});
+
 export async function initDB() {
   const count = await db.settings.count();
   if (count === 0) {

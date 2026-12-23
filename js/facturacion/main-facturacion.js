@@ -36,7 +36,7 @@ let paginaActual = 1;
 const TICKETS_POR_PAGINA = 50;
 let datosFiltrados = [];
 let mostrarFoliados = false;
-let ultimoRangoHasta = 0; // controla "siguientes N"
+let ultimoRangoHasta = 0;
 
 function claveSerie(fecha) {
   const d = new Date(fecha);
@@ -101,7 +101,7 @@ function setupEventListeners() {
   on('btn-exportar-csv', 'click', exportarCSV);
   on('btn-exportar-pdf', 'click', exportarPDF);
   on('btn-descargar', 'click', descargarDesdeFirebase);
-  on('btn-subir', 'click', subirAFirebase); // [DIRTY] ahora sube solo cambios
+  on('btn-subir', 'click', subirAFirebase);
 
   ['filter-fecha-desde','filter-fecha-hasta','filter-forma-pago'].forEach(id =>
     on(id, 'change', () => { paginaActual = 1; aplicarFiltros(); }));
@@ -114,7 +114,6 @@ function setupEventListeners() {
   btnLimpiar.addEventListener('click', () => { paginaActual = 1; limpiarFiltros(); });
   document.querySelector('.filters-panel').appendChild(btnLimpiar);
 
-  // ── Selector de rangos (compacto, fila horizontal) ──
   const rangeWrap = document.createElement('div');
   rangeWrap.style.cssText = `
     display: flex;
@@ -299,7 +298,6 @@ async function descargarDesdeFirebase() {
   }
 }
 
-// Subir SOLO los tickets con cambios (rescate offline). No toca los 32,031.
 async function subirAFirebase() {
   const pendientes = facturas.filter(f => f.dirty === true);
   if (pendientes.length === 0) {
@@ -319,13 +317,9 @@ async function subirAFirebase() {
   `;
   document.body.appendChild(ov);
   try {
-    // actualizarTickets hace batch.update parcial sobre el docId real → NO duplica
     await actualizarTickets(pendientes);
-
-    // Apagar dirty en IndexedDB (solo local, 0 escrituras a Firebase)
     pendientes.forEach(f => { f.dirty = false; });
     await actualizarTicketsDB(pendientes);
-
     ov.remove();
     alert(`${pendientes.length} tickets con cambios subidos a Firebase.`);
   } catch (e) {
@@ -549,7 +543,6 @@ function actualizarFiltroClientes() {
 }
 
 function seleccionarRango(desde, hasta) {
-  // Opera sobre los tickets PENDIENTES del filtro actual (sin folio)
   const pendientes = datosFiltrados.filter(f => !f.folio_fuera_de_linea);
   const slice = pendientes.slice(desde - 1, hasta);
   ticketsSeleccionados.clear();
@@ -782,7 +775,7 @@ async function ejecutarAsignacion() {
         x.folio_fuera_de_linea = formatoFolio(clave, inicio + i);
         x.fecha_asignacion_folio = ahora;
         x.estado = 'facturado';
-        x.dirty = true; // [DIRTY] CAMBIO 2: marca para subida selectiva
+        x.dirty = true;
       });
       lotesAuditoria.push({
         fecha: ahora, serie: clave,
@@ -862,7 +855,7 @@ function exportarPDF() {
 
   doc.setFontSize(16);
   doc.setTextColor(27, 94, 32);
-  doc.text('Reporte de Tickets - Grupo SIBRÜ', 14, 15);
+  doc.text('Reporte de Tickets - Grupo SIBRU', 14, 15);
 
   doc.setFontSize(10);
   doc.setTextColor(100, 100, 100);
@@ -900,65 +893,6 @@ function exportarPDF() {
 
   const filename = `tickets_${new Date().toISOString().split('T')[0]}.pdf`;
   doc.save(filename);
-}
-<html>
-<head>
-  <title>Reporte de Tickets</title>
-  <style>
-    body { font-family: Arial, sans-serif; padding: 20px; font-size: 11px; }
-    h1 { color: #1b5e20; font-size: 18px; margin-bottom: 4px; }
-    .fecha { color: #666; font-size: 11px; margin-bottom: 20px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-    th { background: #2e7d32; color: white; padding: 8px; text-align: left; font-size: 10px; }
-    td { padding: 6px 8px; border-bottom: 1px solid #e0e0e0; }
-    tr:nth-child(even) { background: #f9fbf9; }
-    tfoot td { background: #f5f7f5; font-weight: bold; border-top: 2px solid #2e7d32; }
-    .num { text-align: right; font-family: 'Courier New', monospace; }
-  </style>
-</head>
-<body>
-  <h1>Reporte de Tickets - Grupo SIBRÜ</h1>
-  <div class="fecha">Generado: ${new Date().toLocaleString('es-MX')}</div>
-  <table>
-    <thead>
-      <tr>
-        <th>Folio Ticket</th>
-        <th>Folio SAT</th>
-        <th>Cliente</th>
-        <th>Fecha</th>
-        <th>Forma Pago</th>
-        <th class="num">Total</th>
-        <th>Estado</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${facturas.map(f => `
-        <tr>
-          <td>${f.folio_fuera_de_linea || 'Pendiente'}</td>
-          <td>${f.numero_factura}</td>
-          <td>${f.cliente}</td>
-          <td>${new Date(f.fecha_factura).toLocaleDateString('es-MX')}</td>
-          <td>${f.forma_pago}</td>
-          <td class="num">$${(f.total || 0).toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-          <td>${f.folio_fuera_de_linea ? 'Facturado' : 'Pendiente'}</td>
-        </tr>
-      `).join('')}
-    </tbody>
-    <tfoot>
-      <tr>
-        <td colspan="5"><strong>Total (${facturas.length} tickets)</strong></td>
-        <td class="num"><strong>$${facturas.reduce((s, f) => s + (f.total || 0), 0).toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong></td>
-        <td></td>
-      </tr>
-    </tfoot>
-  </table>
-</body>
-</html>`;
-  const win = window.open('', '_blank', 'width=900,height=700');
-  if (!win) { alert('Permite ventanas emergentes para exportar PDF'); return; }
-  win.document.write(html);
-  win.document.close();
-  setTimeout(() => { win.focus(); win.print(); }, 300);
 }
 
 async function imprimirSeleccionados() {

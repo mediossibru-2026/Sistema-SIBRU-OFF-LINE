@@ -99,7 +99,7 @@ function setupEventListeners() {
   on('btn-exportar-csv', 'click', exportarCSV);
   on('btn-exportar-pdf', 'click', exportarPDF);
   on('btn-descargar', 'click', descargarDesdeFirebase);
-  on('btn-subir', 'click', subirAFirebase);
+  on('btn-subir', 'click', subirAFirebase); // [DIRTY] ahora sube solo cambios
 
   ['filter-fecha-desde','filter-fecha-hasta','filter-forma-pago'].forEach(id =>
     on(id, 'change', () => { paginaActual = 1; aplicarFiltros(); }));
@@ -210,7 +210,6 @@ async function cargarFacturas() {
   try {
     const count = await contarTickets();
     if (count === 0) {
-      // Primera vez: sincronizar desde Firebase
       const ov = document.createElement('div');
       ov.id = 'spinner-overlay';
       ov.className = 'spinner-overlay';
@@ -220,15 +219,15 @@ async function cargarFacturas() {
         <div class="spinner-sub" id="spinner-sub">Descargando desde Firebase</div>
       `;
       document.body.appendChild(ov);
-      
+
       const resultado = await sincronizarDesdeFirebase((p, t, msg) => {
         document.getElementById('spinner-sub').textContent = `${msg} ${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')}`;
       });
-      
+
       ov.remove();
       alert(`Sincronización completada: ${resultado.tickets} tickets, ${resultado.auditoria} registros de auditoría.`);
     }
-    
+
     facturas = await obtenerTickets();
     aplicarFiltros();
     actualizarKPIs();
@@ -263,26 +262,51 @@ async function descargarDesdeFirebase() {
   }
 }
 
+// [DIRTY] CAMBIO 3: subir SOLO los tickets marcados dirty (no los 32,031)
 async function subirAFirebase() {
-  if (!confirm('Subir todos los datos locales a Firebase? Esto actualizará el respaldo en la nube.')) return;
+  const pendientes = facturas.filter(f => f.dirty === true);
+  if (pendientes.length === 0) {
+    alert('No hay cambios pendientes de subir. (Todos los tickets ya están sincronizados.)');
+    return;
+  }
+  const total = facturas.length;
+  if (!confirm(`Se subirán SOLO ${pendientes.length} tickets con cambios (de ${total} totales).\nEsto gasta ~${pendientes.length} escrituras, no ${total.toLocaleString('es-MX')}.\n\n¿Continuar?`)) return;
+
   const ov = document.createElement('div');
   ov.id = 'spinner-overlay';
   ov.className = 'spinner-overlay';
   ov.innerHTML = `
     <div class="spinner"></div>
-    <div class="spinner-texto">Subiendo a Firebase...</div>
-    <div class="spinner-sub" id="spinner-sub">Preparando</div>
+    <div class="spinner-texto">Subiendo cambios...</div>
+    <div class="spinner-sub" id="spinner-sub">0 de ${pendientes.length}</div>
   `;
   document.body.appendChild(ov);
   try {
-    const count = await sincronizarHaciaFirebase((p, t, msg) => {
-      document.getElementById('spinner-sub').textContent = `${msg} ${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')}`;
-    });
+    // actualizarTickets ya conoce el docId correcto → NO duplica
+    await actualizarTickets(pendientes);
+
+    // Apagar dirty en memoria y persistir el flag false (solo escritura local del cache)
+    pendientes.forEach(f => { f.dirty = false; });
+    await persistirDirtyFalse(pendientes);
+
     ov.remove();
-    alert(`${count} tickets subidos a Firebase.`);
+    alert(`${pendientes.length} tickets con cambios subidos a Firebase.`);
   } catch (e) {
     ov.remove();
     alert('Error al subir: ' + e.message);
+  }
+}
+
+// [DIRTY] helper: deja dirty=false en el cache local sin volver a subir el doc
+async function persistirDirtyFalse(lista) {
+  try {
+    const { db } = await import('../db.js');
+    const store = db.tickets; // store de cache de facturación
+    for (const f of lista) {
+      try { await store.put(f); } catch (_) { /* si no aplica, se ignora */ }
+    }
+  } catch (e) {
+    console.warn('persistirDirtyFalse:', e.message);
   }
 }
 
@@ -721,6 +745,7 @@ async function ejecutarAsignacion() {
         x.folio_fuera_de_linea = formatoFolio(clave, inicio + i);
         x.fecha_asignacion_folio = ahora;
         x.estado = 'facturado';
+        x.dirty = true; // [DIRTY] CAMBIO 2: marca para subida selectiva
       });
       lotesAuditoria.push({
         fecha: ahora, serie: clave,

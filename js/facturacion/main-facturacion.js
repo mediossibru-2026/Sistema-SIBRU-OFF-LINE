@@ -298,19 +298,6 @@ async function subirAFirebase() {
   }
 }
 
-// [DIRTY] helper: deja dirty=false en el cache local sin volver a subir el doc
-async function persistirDirtyFalse(lista) {
-  try {
-    const { db } = await import('../db.js');
-    const store = db.tickets; // store de cache de facturación
-    for (const f of lista) {
-      try { await store.put(f); } catch (_) { /* si no aplica, se ignora */ }
-    }
-  } catch (e) {
-    console.warn('persistirDirtyFalse:', e.message);
-  }
-}
-
 async function importarArchivo(file) {
   try {
     const ov = document.createElement('div');

@@ -856,7 +856,51 @@ function exportarCSV() {
 
 function exportarPDF() {
   if (facturas.length === 0) { alert('No hay tickets para exportar'); return; }
-  const html = `<!DOCTYPE html>
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+  doc.setFontSize(16);
+  doc.setTextColor(27, 94, 32);
+  doc.text('Reporte de Tickets - Grupo SIBRÜ', 14, 15);
+
+  doc.setFontSize(10);
+  doc.setTextColor(100, 100, 100);
+  doc.text(`Generado: ${new Date().toLocaleString('es-MX')} | ${facturas.length} tickets`, 14, 22);
+
+  const totalMonto = facturas.reduce((s, f) => s + (f.total || 0), 0);
+
+  doc.autoTable({
+    startY: 28,
+    head: [['Folio Ticket', 'Folio SAT', 'Cliente', 'Fecha', 'Forma Pago', 'Total', 'Estado']],
+    body: facturas.map(f => [
+      f.folio_fuera_de_linea || 'Pendiente',
+      f.numero_factura,
+      f.cliente,
+      new Date(f.fecha_factura).toLocaleDateString('es-MX'),
+      f.forma_pago,
+      `$${(f.total || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      f.folio_fuera_de_linea ? 'Facturado' : 'Pendiente'
+    ]),
+    foot: [['', '', '', '', `Total (${facturas.length} tickets)`, `$${totalMonto.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, '']],
+    styles: { fontSize: 8, cellPadding: 2 },
+    headStyles: { fillColor: [46, 125, 50], textColor: 255, fontStyle: 'bold' },
+    footStyles: { fillColor: [245, 247, 245], textColor: 0, fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [249, 251, 249] },
+    columnStyles: {
+      0: { cellWidth: 28 },
+      1: { cellWidth: 28 },
+      2: { cellWidth: 60 },
+      3: { cellWidth: 25 },
+      4: { cellWidth: 25 },
+      5: { cellWidth: 30, halign: 'right' },
+      6: { cellWidth: 25 }
+    }
+  });
+
+  const filename = `tickets_${new Date().toISOString().split('T')[0]}.pdf`;
+  doc.save(filename);
+}
 <html>
 <head>
   <title>Reporte de Tickets</title>

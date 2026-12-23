@@ -245,25 +245,98 @@ function switchTab(tabName) {
 async function cargarFacturas() {
   try {
     const count = await contarTickets();
+    
     if (count === 0) {
-      const ov = document.createElement('div');
-      ov.id = 'spinner-overlay';
-      ov.className = 'spinner-overlay';
-      ov.innerHTML = `
+      // IndexedDB vacío: intentar cargar desde respaldo.json (0 lecturas de Firebase)
+      console.log('📦 IndexedDB vacío. Buscando respaldo local...');
+      
+      const spinner = document.createElement('div');
+      spinner.id = 'spinner-overlay';
+      spinner.className = 'spinner-overlay';
+      spinner.innerHTML = `
         <div class="spinner"></div>
-        <div class="spinner-texto">Primera sincronización...</div>
-        <div class="spinner-sub" id="spinner-sub">Descargando desde Firebase</div>
+        <div class="spinner-texto">Primera configuración...</div>
+        <div class="spinner-sub" id="spinner-sub">Buscando respaldo local</div>
       `;
-      document.body.appendChild(ov);
-
-      const resultado = await sincronizarDesdeFirebase((p, t, msg) => {
-        document.getElementById('spinner-sub').textContent = `${msg} ${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')}`;
-      });
-
-      ov.remove();
-      alert(`Sincronización completada: ${resultado.tickets} tickets, ${resultado.auditoria} registros de auditoría.`);
+      document.body.appendChild(spinner);
+      
+      try {
+        const resp = await fetch('respaldo.json');
+        
+        if (!resp.ok) {
+          throw new Error(`No se encontró respaldo.json (HTTP ${resp.status})`);
+        }
+        
+        document.getElementById('spinner-sub').textContent = 'Descargando respaldo...';
+        const data = await resp.json();
+        
+        if (!Array.isArray(data.facturas)) {
+          throw new Error('El archivo respaldo.json no tiene el formato esperado');
+        }
+        
+        document.getElementById('spinner-sub').textContent = `Importando ${data.facturas.length.toLocaleString('es-MX')} tickets...`;
+        
+        // Importar tickets a IndexedDB
+        await guardarTicketsLote(data.facturas, (p, t) => {
+          document.getElementById('spinner-sub').textContent = 
+            `Importando ${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')} tickets`;
+        });
+        
+        // Importar series si existen
+        if (data.series) {
+          document.getElementById('spinner-sub').textContent = 'Restaurando series...';
+          for (const [clave, valor] of Object.entries(data.series)) {
+            await setSerie(clave, valor);
+          }
+        }
+        
+        spinner.remove();
+        alert(`✅ Configuración automática completada.\n\nSe importaron ${data.facturas.length.toLocaleString('es-MX')} tickets desde respaldo local.\n\nRecarga la página para continuar.`);
+        location.reload();
+        return;
+        
+      } catch (e) {
+        spinner.remove();
+        console.error('Error al cargar respaldo local:', e);
+        
+        // Fallback: ofrecer sincronización desde Firebase (consume lecturas)
+        const usarFirebase = confirm(
+          `No se encontró respaldo.json en el servidor.\n\n` +
+          `Error: ${e.message}\n\n` +
+          `¿Deseas descargar los datos desde Firebase?\n` +
+          `⚠️ Esto consumirá ~32,000 lecturas de tu cuota diaria.`
+        );
+        
+        if (usarFirebase) {
+          const spinner2 = document.createElement('div');
+          spinner2.id = 'spinner-overlay';
+          spinner2.className = 'spinner-overlay';
+          spinner2.innerHTML = `
+            <div class="spinner"></div>
+            <div class="spinner-texto">Descargando desde Firebase...</div>
+            <div class="spinner-sub" id="spinner-sub">Preparando</div>
+          `;
+          document.body.appendChild(spinner2);
+          
+          try {
+            const resultado = await sincronizarDesdeFirebase((p, t, msg) => {
+              document.getElementById('spinner-sub').textContent = 
+                `${msg} ${p.toLocaleString('es-MX')} de ${t.toLocaleString('es-MX')}`;
+            });
+            spinner2.remove();
+            alert(`Sincronización completada: ${resultado.tickets} tickets.`);
+          } catch (e2) {
+            spinner2.remove();
+            alert('Error al descargar desde Firebase: ' + e2.message);
+          }
+        } else {
+          alert('Configuración cancelada. Sube respaldo.json al servidor o contacta al administrador.');
+        }
+        return;
+      }
     }
-
+    
+    // IndexedDB ya tiene datos: cargar normal
     facturas = await obtenerTickets();
     aplicarFiltros();
     actualizarKPIs();

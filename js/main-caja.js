@@ -6,11 +6,8 @@ import { buscarProducto } from './catalog.js';
 import { agregarAlCarrito, procesarVenta, renderizarCarrito } from './pos.js';
 import { cargarSeedDesdeExcel } from './seed.js';
 import { initSync } from './sync.js';
-import { getSesion, haySesionActiva, login, listarCajeros, cerrarSesion } from './caja-auth.js';
-// Descargar cajeros desde Firestore (primera vez en cada PC)
-import { descargarCajerosDesdeFirestore, sincronizarCajerosAFirestore } from './caja-auth.js';
-
-await descargarCajerosDesdeFirestore();
+// UN solo import consolidado de caja-auth (incluye cambiarPin y descargarCajeros)
+import { getSesion, haySesionActiva, login, listarCajeros, cerrarSesion, cambiarPin, descargarCajerosDesdeFirestore } from './caja-auth.js';
 
 const app = initializeApp(firebaseConfig);
 let productoSeleccionado = null;
@@ -18,7 +15,16 @@ let indiceSeleccionado = -1;
 let resultadosActuales = [];
 
 document.addEventListener('DOMContentLoaded', async () => {
+  // 1. Primero abrir la base (crea los stores cajeros/sesiones)
   await initDB();
+
+  // 2. AHORA sí descargar cajeros desde Firestore (el store ya existe)
+  try {
+    await descargarCajerosDesdeFirestore();
+  } catch (e) {
+    console.warn('⚠️ No se pudieron descargar cajeros (¿sin cuota?):', e.message);
+  }
+
   initSync();
 
   const totalProductos = await db.products.count();
@@ -118,8 +124,9 @@ function seleccionarProducto(p) {
 }
 
 async function cargarFormasPago() {
-  const formas = await db.settings.get('formasPago');
   const sel = document.getElementById('selector-pago');
+  sel.innerHTML = '';
+  const formas = await db.settings.get('formasPago');
   (formas ? formas.value : APP_CONFIG.formasPagoDefault).forEach(f => {
     const o = document.createElement('option'); o.value = f; o.textContent = f; sel.appendChild(o);
   });
@@ -129,7 +136,7 @@ async function mostrarUsuarioEnHeader() {
   const s = getSesion();
   document.getElementById('usuario-activo').textContent = s ? '👤 ' + s.nombre : '';
   document.getElementById('btn-cerrar-sesion').style.display = s ? 'inline-block' : 'none';
-  document.getElementById('btn-cambiar-pin').style.display = s ? 'inline-block' : 'none'; // ← agregar esta línea
+  document.getElementById('btn-cambiar-pin').style.display = s ? 'inline-block' : 'none';
 }
 
 async function initLogin() {
@@ -146,10 +153,10 @@ async function initLogin() {
   };
 }
 
-document.getElementById('btn-cerrar-sesion').onclick = async () => {
+document.getElementById('btn-cerrar-sesion')?.addEventListener('click', async () => {
   await cerrarSesion();
   initLogin();
-};
+});
 
 // ═══════════════════════════════════════════════════════
 // MÓDULO DE HISTORIAL EN CAJA (Lee desde Firestore)
@@ -191,9 +198,9 @@ async function cargarHistorial(fechaStr) {
     tbody.innerHTML = '';
     if (filtrados.length === 0) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:#888">No hay tickets en esta fecha.</td></tr>'; return; }
     filtrados.forEach(t => {
-      const hora = t.fechaMexico 
-  ? t.fechaMexico.split(' ')[1]  // extrae la hora del formato "23/12/2026, 12:00:00"
-  : new Date(t.fecha).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+      const hora = t.fechaMexico
+        ? t.fechaMexico.split(' ')[1]
+        : new Date(t.fecha).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
       const tr = document.createElement('tr');
       tr.innerHTML = `<td><strong>${t.folio}</strong></td><td>${hora}</td><td>${t.formaPago}</td><td><strong>$${t.total.toFixed(2)}</strong></td><td><button class="btn-reimprimir-sm" onclick="window.reimprimirDesdeHistorial('${t.folio}')">🖨️ Reimprimir</button></td>`;
       tbody.appendChild(tr);
@@ -229,9 +236,8 @@ window.reimprimirDesdeHistorial = async (folio) => {
 if (modalHistorial) {
   modalHistorial.addEventListener('click', (e) => { if (e.target === modalHistorial) { modalHistorial.classList.add('hidden'); } });
 }
-// Cambiar PIN desde la caja
-import { cambiarPin } from './caja-auth.js';
 
+// Cambiar PIN desde la caja
 document.getElementById('btn-cambiar-pin')?.addEventListener('click', () => {
   document.getElementById('modal-cambiar-pin').classList.remove('hidden');
   document.getElementById('pin-actual').value = '';
@@ -244,11 +250,9 @@ document.getElementById('btn-cambiar-pin')?.addEventListener('click', () => {
 document.getElementById('btn-pin-cambio')?.addEventListener('click', async () => {
   const sesion = getSesion();
   if (!sesion) return;
-  
   const actual = document.getElementById('pin-actual').value;
   const nuevo = document.getElementById('pin-nuevo').value;
   const confirmar = document.getElementById('pin-confirmar').value;
-  
   const r = await cambiarPin(sesion.usuarioId, actual, nuevo, confirmar);
   if (r.ok) {
     alert('✅ PIN cambiado correctamente');

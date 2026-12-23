@@ -1,5 +1,5 @@
 // js/facturacion/firestore-fact.js
-// Capa de sincronización: IndexedDB (principal) + Firebase (respaldo)
+// Capa de sincronización: IndexedDB (principal) + Firebase (respaldo con diff)
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import {
@@ -126,7 +126,7 @@ export async function sincronizarDesdeFirebase(onProgress) {
   };
 }
 
-// ============ SINCRONIZACIÓN INDEXEDDB → FIREBASE ============
+// ============ SINCRONIZACIÓN INDEXEDDB → FIREBASE (completa) ============
 
 export async function sincronizarHaciaFirebase(onProgress) {
   const base = getDb();
@@ -155,25 +155,77 @@ export async function sincronizarHaciaFirebase(onProgress) {
   return total;
 }
 
-// ============ ESCRITURAS (IndexedDB + Firebase) ============
+// ============ ESCRITURAS CON DIFF (IndexedDB + Firebase inteligente) ============
 
 export async function guardarTicketsLote(tickets, onProgress) {
+  // 1. IndexedDB (siempre, sin diff)
   const count = await guardarTicketsDB(tickets);
 
+  // 2. Firestore con diff: solo escribir si cambió
   const base = getDb();
   const total = tickets.length;
+  let escritos = 0;
+  let leidos = 0;
+
+  if (onProgress) onProgress(0, total, 'Comparando con Firestore...');
+
   for (let i = 0; i < total; i += LOTE) {
     const lote = tickets.slice(i, i + LOTE);
+    
+    // Leer todos los tickets de Firestore en este lote
+    const refs = lote.map(t => doc(base, TICKETS, ticketId(t)));
+    const snaps = await Promise.all(refs.map(ref => getDoc(ref)));
+    leidos += snaps.length;
+    
     const batch = writeBatch(base);
-    lote.forEach(t => {
-      batch.set(doc(base, TICKETS, ticketId(t)), normalizarTicket(t));
+    let batchEscritos = 0;
+    
+    lote.forEach((t, idx) => {
+      const snap = snaps[idx];
+      const existe = snap.exists();
+      const datosExistentes = existe ? snap.data() : null;
+      const datosNuevos = normalizarTicket(t);
+      
+      // Comparar campos clave: si no existe O si cambió algo importante
+      const cambio = !existe || 
+        datosExistentes.folio_fuera_de_linea !== datosNuevos.folio_fuera_de_linea ||
+        datosExistentes.estado !== datosNuevos.estado ||
+        datosExistentes.total !== datosNuevos.total ||
+        datosExistentes.fecha_asignacion_folio !== datosNuevos.fecha_asignacion_folio ||
+        datosExistentes.cliente !== datosNuevos.cliente;
+      
+      if (cambio) {
+        batch.set(refs[idx], datosNuevos);
+        batchEscritos++;
+        escritos++;
+      }
     });
-    await batch.commit();
-    if (onProgress) onProgress(Math.min(i + LOTE, total), total);
+    
+    // Solo commit si hay cambios en este lote
+    if (batchEscritos > 0) {
+      await batch.commit();
+    }
+    
+    if (onProgress) onProgress(Math.min(i + LOTE, total), total, `Comparados: ${leidos}, Escritos: ${escritos}`);
   }
 
+  console.log(`✅ Firestore diff: ${leidos} leídos, ${escritos} escritos (ahorro: ${total - escritos} escrituras)`);
   return count;
 }
+
+// ============ FUNCIONES SOLO LOCAL (para primera configuración sin tocar Firestore) ============
+
+export async function guardarTicketsSoloLocal(tickets, onProgress) {
+  const count = await guardarTicketsDB(tickets);
+  if (onProgress) onProgress(count, tickets.length);
+  return count;
+}
+
+export async function setSerieSoloLocal(serie, numero) {
+  await setSerieDB(serie, numero);
+}
+
+// ============ ACTUALIZACIÓN DE TICKETS (folios asignados) ============
 
 export async function actualizarTickets(tickets) {
   // 1. IndexedDB
@@ -205,10 +257,10 @@ export async function reservarRangoFolios(serie, cantidad) {
     tx.set(ref, { [serie]: actual + cantidad }, { merge: true });
     return actual;
   });
-
-  // [FIX 3] Sincronizar el contador en IndexedDB para que el panel lo refleje
+  
+  // Sincronizar el contador en IndexedDB para que el panel lo refleje
   await setSerieDB(serie, inicio + cantidad);
-
+  
   return inicio;
 }
 
@@ -219,8 +271,10 @@ export async function setSerie(serie, numero) {
   await setDoc(ref, { [serie]: numero }, { merge: true });
 }
 
+// ============ AUDITORÍA CON DEDUPE ============
+
 export async function registrarAuditoria(lote) {
-  // [FIX 2a] Dedupe en IndexedDB: si ya existe el mismo rango, no duplicar
+  // Dedupe en IndexedDB: si ya existe el mismo rango, no duplicar
   const existentes = await obtenerAuditoriaDB();
   const dup = existentes.find(a =>
     a.serie === lote.serie &&
@@ -234,7 +288,7 @@ export async function registrarAuditoria(lote) {
 
   await registrarAuditoriaDB(lote);
 
-  // [FIX 2b] docId determinístico en Firestore → setDoc es upsert, nunca duplica
+  // docId determinístico en Firestore → setDoc es upsert, nunca duplica
   const base = getDb();
   const id = `${lote.serie}_${lote.folioInicial}_${lote.folioFinal}`;
   await setDoc(doc(base, AUDITORIA, id), lote);
@@ -313,17 +367,4 @@ export function invalidarCache() {
 
 export function obtenerTimestampCache() {
   return null;
-}
-// ============ FUNCIONES SOLO LOCAL (para primera configuración) ============
-
-export async function guardarTicketsSoloLocal(tickets, onProgress) {
-  // Solo IndexedDB, sin tocar Firestore
-  const count = await guardarTicketsDB(tickets);
-  if (onProgress) onProgress(count, tickets.length);
-  return count;
-}
-
-export async function setSerieSoloLocal(serie, numero) {
-  // Solo IndexedDB, sin tocar Firestore
-  await setSerieDB(serie, numero);
 }

@@ -114,20 +114,32 @@ function setupEventListeners() {
   btnLimpiar.addEventListener('click', () => { paginaActual = 1; limpiarFiltros(); });
   document.querySelector('.filters-panel').appendChild(btnLimpiar);
 
-    // ── Selector de rangos (para lotes grandes como septiembre) ──
+  // ── Selector de rangos (para lotes grandes como septiembre) ──
   const rangeWrap = document.createElement('div');
   rangeWrap.className = 'range-controls';
-  rangeWrap.style.cssText = 'margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+  rangeWrap.style.cssText = `
+    margin-top: 15px;
+    padding: 15px;
+    background: #f8f9fa;
+    border-radius: 6px;
+    border: 1px solid #e0e0e0;
+  `;
   rangeWrap.innerHTML = `
-    <span style="font-size:12px;color:#666;font-weight:600">SELECCIÓN POR LOTES:</span>
-    <button id="btn-rango-5k" class="btn-secondary" style="padding:6px 12px">Primeros 5,000</button>
-    <button id="btn-rango-sig" class="btn-secondary" style="padding:6px 12px">Siguientes 5,000</button>
-    <label style="font-size:12px;color:#666">Desde</label>
-    <input type="number" id="range-from" min="1" value="1" style="width:70px;padding:5px">
-    <label style="font-size:12px;color:#666">Hasta</label>
-    <input type="number" id="range-to" min="1" value="5000" style="width:80px;padding:5px">
-    <button id="btn-rango-custom" class="btn-primary" style="padding:6px 12px">Seleccionar rango</button>
-    <button id="btn-rango-todos" class="btn-secondary" style="padding:6px 12px">Todos</button>
+    <div style="margin-bottom: 10px;">
+      <span style="font-size: 12px; color: #666; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Selección por lotes:</span>
+    </div>
+    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px;">
+      <button id="btn-rango-5k" class="btn-secondary" style="padding: 8px 16px; font-size: 13px; background: #1976d2; color: white; border: none; border-radius: 4px; cursor: pointer;">Primeros 5,000</button>
+      <button id="btn-rango-sig" class="btn-secondary" style="padding: 8px 16px; font-size: 13px; background: #1976d2; color: white; border: none; border-radius: 4px; cursor: pointer;">Siguientes 5,000</button>
+      <button id="btn-rango-todos" class="btn-secondary" style="padding: 8px 16px; font-size: 13px; background: #1976d2; color: white; border: none; border-radius: 4px; cursor: pointer;">Todos</button>
+    </div>
+    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+      <label style="font-size: 13px; color: #333; font-weight: 500;">Desde:</label>
+      <input type="number" id="range-from" min="1" value="1" style="width: 80px; padding: 6px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px;">
+      <label style="font-size: 13px; color: #333; font-weight: 500;">Hasta:</label>
+      <input type="number" id="range-to" min="1" value="5000" style="width: 80px; padding: 6px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px;">
+      <button id="btn-rango-custom" class="btn-primary" style="padding: 8px 16px; font-size: 13px; background: #2e7d32; color: white; border: none; border-radius: 4px; cursor: pointer;">Seleccionar rango</button>
+    </div>
   `;
   document.querySelector('.filters-panel').appendChild(rangeWrap);
 

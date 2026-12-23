@@ -199,12 +199,17 @@ export async function actualizarTickets(tickets) {
 export async function reservarRangoFolios(serie, cantidad) {
   const base = getDb();
   const ref = doc(base, CONFIG, 'series');
-  return await runTransaction(base, async (tx) => {
+  const inicio = await runTransaction(base, async (tx) => {
     const snap = await tx.get(ref);
     const actual = snap.exists() && snap.data()[serie] ? snap.data()[serie] : 1;
     tx.set(ref, { [serie]: actual + cantidad }, { merge: true });
     return actual;
   });
+
+  // [FIX 3] Sincronizar el contador en IndexedDB para que el panel lo refleje
+  await setSerieDB(serie, inicio + cantidad);
+
+  return inicio;
 }
 
 export async function setSerie(serie, numero) {
@@ -215,9 +220,24 @@ export async function setSerie(serie, numero) {
 }
 
 export async function registrarAuditoria(lote) {
+  // [FIX 2a] Dedupe en IndexedDB: si ya existe el mismo rango, no duplicar
+  const existentes = await obtenerAuditoriaDB();
+  const dup = existentes.find(a =>
+    a.serie === lote.serie &&
+    a.folioInicial === lote.folioInicial &&
+    a.folioFinal === lote.folioFinal
+  );
+  if (dup) {
+    console.warn('Auditoría ya registrada, omitiendo duplicado:', lote.folioInicial, '—', lote.folioFinal);
+    return;
+  }
+
   await registrarAuditoriaDB(lote);
+
+  // [FIX 2b] docId determinístico en Firestore → setDoc es upsert, nunca duplica
   const base = getDb();
-  await setDoc(doc(collection(base, AUDITORIA)), lote);
+  const id = `${lote.serie}_${lote.folioInicial}_${lote.folioFinal}`;
+  await setDoc(doc(base, AUDITORIA, id), lote);
 }
 
 export async function registrarImportacion(datos) {

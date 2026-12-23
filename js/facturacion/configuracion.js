@@ -43,9 +43,6 @@ function renderizarSeries() {
   }
 
   tbody.innerHTML = `
-    <tr style="background:#f5f7f5;font-weight:600">
-      <td>MES</td><td>AÑO</td><td>SERIE</td><td>SIGUIENTE</td><td>ASIGNADOS</td><td style="text-align:right">TOTAL</td>
-    </tr>
   ` + claves.map(clave => {
     const [serie, anio] = clave.split('-');
     const siguiente = seriesCache[clave] || 1;

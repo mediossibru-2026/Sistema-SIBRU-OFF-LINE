@@ -314,3 +314,16 @@ export function invalidarCache() {
 export function obtenerTimestampCache() {
   return null;
 }
+// ============ FUNCIONES SOLO LOCAL (para primera configuración) ============
+
+export async function guardarTicketsSoloLocal(tickets, onProgress) {
+  // Solo IndexedDB, sin tocar Firestore
+  const count = await guardarTicketsDB(tickets);
+  if (onProgress) onProgress(count, tickets.length);
+  return count;
+}
+
+export async function setSerieSoloLocal(serie, numero) {
+  // Solo IndexedDB, sin tocar Firestore
+  await setSerieDB(serie, numero);
+}

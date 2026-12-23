@@ -1,6 +1,7 @@
 // js/facturacion/main-facturacion.js
 import { procesarArchivoExcel } from './importador.js';
 import { imprimirTicketIndividual, imprimirLote } from './impresor.js';
+import { actualizarTicketsDB } from './indexeddb.js';
 import {
   aplicarFiltrosReporte,
   generarReporteFormaPago,
@@ -262,15 +263,15 @@ async function descargarDesdeFirebase() {
   }
 }
 
-// [DIRTY] CAMBIO 3: subir SOLO los tickets marcados dirty (no los 32,031)
+// Subir SOLO los tickets con cambios (rescate offline). No toca los 32,031.
 async function subirAFirebase() {
   const pendientes = facturas.filter(f => f.dirty === true);
   if (pendientes.length === 0) {
-    alert('No hay cambios pendientes de subir. (Todos los tickets ya están sincronizados.)');
+    alert('No hay cambios pendientes de subir. Todo ya está sincronizado en Firebase.');
     return;
   }
   const total = facturas.length;
-  if (!confirm(`Se subirán SOLO ${pendientes.length} tickets con cambios (de ${total} totales).\nEsto gasta ~${pendientes.length} escrituras, no ${total.toLocaleString('es-MX')}.\n\n¿Continuar?`)) return;
+  if (!confirm(`Se subirán SOLO ${pendientes.length} tickets con cambios (de ${total.toLocaleString('es-MX')} en cache).\nCosto: ~${pendientes.length} escrituras.\n\n¿Continuar?`)) return;
 
   const ov = document.createElement('div');
   ov.id = 'spinner-overlay';
@@ -282,12 +283,12 @@ async function subirAFirebase() {
   `;
   document.body.appendChild(ov);
   try {
-    // actualizarTickets ya conoce el docId correcto → NO duplica
+    // actualizarTickets hace batch.update parcial sobre el docId real → NO duplica
     await actualizarTickets(pendientes);
 
-    // Apagar dirty en memoria y persistir el flag false (solo escritura local del cache)
+    // Apagar dirty en IndexedDB (solo local, 0 escrituras a Firebase)
     pendientes.forEach(f => { f.dirty = false; });
-    await persistirDirtyFalse(pendientes);
+    await actualizarTicketsDB(pendientes);
 
     ov.remove();
     alert(`${pendientes.length} tickets con cambios subidos a Firebase.`);

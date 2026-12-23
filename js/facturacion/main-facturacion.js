@@ -36,6 +36,7 @@ let paginaActual = 1;
 const TICKETS_POR_PAGINA = 50;
 let datosFiltrados = [];
 let mostrarFoliados = false;
+let ultimoRangoHasta = 0; // controla "siguientes N"
 
 function claveSerie(fecha) {
   const d = new Date(fecha);
@@ -112,6 +113,36 @@ function setupEventListeners() {
   btnLimpiar.textContent = 'Limpiar filtros';
   btnLimpiar.addEventListener('click', () => { paginaActual = 1; limpiarFiltros(); });
   document.querySelector('.filters-panel').appendChild(btnLimpiar);
+
+    // ── Selector de rangos (para lotes grandes como septiembre) ──
+  const rangeWrap = document.createElement('div');
+  rangeWrap.className = 'range-controls';
+  rangeWrap.style.cssText = 'margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+  rangeWrap.innerHTML = `
+    <span style="font-size:12px;color:#666;font-weight:600">SELECCIÓN POR LOTES:</span>
+    <button id="btn-rango-5k" class="btn-secondary" style="padding:6px 12px">Primeros 5,000</button>
+    <button id="btn-rango-sig" class="btn-secondary" style="padding:6px 12px">Siguientes 5,000</button>
+    <label style="font-size:12px;color:#666">Desde</label>
+    <input type="number" id="range-from" min="1" value="1" style="width:70px;padding:5px">
+    <label style="font-size:12px;color:#666">Hasta</label>
+    <input type="number" id="range-to" min="1" value="5000" style="width:80px;padding:5px">
+    <button id="btn-rango-custom" class="btn-primary" style="padding:6px 12px">Seleccionar rango</button>
+    <button id="btn-rango-todos" class="btn-secondary" style="padding:6px 12px">Todos</button>
+  `;
+  document.querySelector('.filters-panel').appendChild(rangeWrap);
+
+  on('btn-rango-5k', 'click', () => seleccionarRango(1, 5000));
+  on('btn-rango-sig', 'click', () => seleccionarRango(ultimoRangoHasta + 1, ultimoRangoHasta + 5000));
+  on('btn-rango-custom', 'click', () => {
+    const f = parseInt(document.getElementById('range-from').value) || 1;
+    const t = parseInt(document.getElementById('range-to').value) || f;
+    if (t < f) { alert('El rango no es válido'); return; }
+    seleccionarRango(f, t);
+  });
+  on('btn-rango-todos', 'click', () => {
+    const pendientes = datosFiltrados.filter(x => !x.folio_fuera_de_linea);
+    seleccionarRango(1, pendientes.length);
+  });
 
   const btnImprimirLote = document.createElement('button');
   btnImprimirLote.className = 'btn-imprimir-lote';
@@ -510,6 +541,19 @@ function actualizarFiltroClientes() {
   if (dl1) dl1.innerHTML = opts;
   const dl2 = document.getElementById('rep-clientes-datalist');
   if (dl2) dl2.innerHTML = opts;
+}
+
+function seleccionarRango(desde, hasta) {
+  // Opera sobre los tickets PENDIENTES del filtro actual (sin folio)
+  const pendientes = datosFiltrados.filter(f => !f.folio_fuera_de_linea);
+  const slice = pendientes.slice(desde - 1, hasta);
+  ticketsSeleccionados.clear();
+  slice.forEach(f => ticketsSeleccionados.add(ticketKey(f)));
+  ultimoRangoHasta = hasta;
+  renderizarTabla(datosFiltrados);
+  actualizarContadorSeleccionados();
+  actualizarSelectAll();
+  console.log(`Seleccionadas filas ${desde}–${hasta} de ${pendientes.length} pendientes (${slice.length} tickets)`);
 }
 
 function quitarSeleccion() {

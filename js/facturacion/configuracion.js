@@ -2,6 +2,7 @@
 import { obtenerSeries, setSerie, obtenerAuditoria, borrarTickets, borrarAuditoria, borrarImportaciones, guardarTicketsLote, resetearSeries } from './firestore-fact.js';
 
 const MESES = { EN:'Enero', FE:'Febrero', MR:'Marzo', AB:'Abril', MY:'Mayo', JN:'Junio', JL:'Julio', AG:'Agosto', SP:'Septiembre', OC:'Octubre', NV:'Noviembre', DC:'Diciembre' };
+const MES_ORDEN = { EN:1, FE:2, MR:3, AB:4, MY:5, JN:6, JL:7, AG:8, SP:9, OC:10, NV:11, DC:12 };
 let facturasCache = [];
 let seriesCache = {};
 
@@ -25,7 +26,7 @@ function renderizarSeries() {
   const claves = Object.keys(seriesCache).sort((a,b) => {
     const [sa, ya] = a.split('-'); const [sb, yb] = b.split('-');
     if (ya !== yb) return ya.localeCompare(yb);
-    return sa.localeCompare(sb);
+    return (MES_ORDEN[sa] || 0) - (MES_ORDEN[sb] || 0);
   });
   if (claves.length === 0) {
     tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#888;padding:16px">Sin series creadas. Se generan al asignar folios.</td></tr>';

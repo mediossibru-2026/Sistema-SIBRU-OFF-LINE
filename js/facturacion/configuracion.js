@@ -38,27 +38,60 @@ function renderizarSeries() {
       <td>${MESES[serie] || serie}</td>
       <td>${anio}</td>
       <td><strong style="color:#1b5e20;font-family:monospace">${serie}</strong></td>
-      <td><input type="number" min="1" value="${siguiente}" data-clave="${clave}" class="input-serie"></td>
+      <td><input type="number" min="1" value="${siguiente}" data-clave="${clave}" class="input-serie" readonly style="cursor:pointer;background:#f5f5f5" title="Clic para editar (requiere confirmación)"></td>
       <td class="num">${(siguiente-1).toLocaleString('es-MX')}</td>
     </tr>`;
   }).join('');
+  
   tbody.querySelectorAll('.input-serie').forEach(inp => {
-    inp.addEventListener('change', async (e) => {
-      const clave = e.target.dataset.clave;
-      const val = parseInt(e.target.value);
-      if (isNaN(val) || val < 1) { e.target.value = seriesCache[clave] || 1; return; }
-      const proximo = formatoFolio(clave, val);
+    // [FIX 1] Clic para activar edición con confirmación
+    inp.addEventListener('click', async (e) => {
+      if (!inp.readOnly) return; // ya está en modo edición
+      
+      const clave = inp.dataset.clave;
+      const valActual = seriesCache[clave] || 1;
+      const proximo = formatoFolio(clave, valActual);
+      
       const palabra = prompt(
-        `AJUSTE DE SERIE (uso exclusivo para correcciones).\n\nSerie: ${clave}\nProximo folio resultante: ${proximo}\n\nPara confirmar escribe: AJUSTAR`
+        `AJUSTE DE SERIE (uso exclusivo para correcciones).\n\nSerie: ${clave}\nPróximo folio actual: ${proximo}\n\nPara habilitar la edición escribe: AJUSTAR`
       );
+      
       if (!palabra || palabra.trim().toUpperCase() !== 'AJUSTAR') {
-        e.target.value = seriesCache[clave] || 1;
-        return;
+        return; // canceló o palabra incorrecta
       }
-      await setSerie(clave, val);
-      seriesCache[clave] = val;
-      renderizarSeries();
-      alert(`Contador de ${clave} ajustado a ${val}.`);
+      
+      // Habilitar edición temporalmente
+      inp.readOnly = false;
+      inp.style.background = '#fff';
+      inp.focus();
+      inp.select();
+      
+      // Al perder el focus o presionar Enter, validar y bloquear de nuevo
+      const validarYBloquear = async () => {
+        const nuevoVal = parseInt(inp.value);
+        if (isNaN(nuevoVal) || nuevoVal < 1 || nuevoVal === valActual) {
+          inp.value = valActual;
+        } else {
+          await setSerie(clave, nuevoVal);
+          seriesCache[clave] = nuevoVal;
+          alert(`Contador de ${clave} ajustado a ${nuevoVal}.`);
+        }
+        inp.readOnly = true;
+        inp.style.background = '#f5f5f5';
+        inp.removeEventListener('blur', validarYBloquear);
+        inp.removeEventListener('keydown', handleEnter);
+        renderizarSeries();
+      };
+      
+      const handleEnter = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          inp.blur(); // dispara validarYBloquear
+        }
+      };
+      
+      inp.addEventListener('blur', validarYBloquear);
+      inp.addEventListener('keydown', handleEnter);
     });
   });
 }
